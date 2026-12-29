@@ -1,0 +1,18 @@
+{
+  "id": "arkos4clone",
+  "label": "R36S · ArkOS4Clone 20261008",
+  "package": "ports-arm64",
+  "frontend": "EmulationStation / Ports",
+  "backend": "classic",
+  "renderer": "kmsdrm",
+  "audio": "alsa",
+  "library": "../../flash",
+  "state": "../../jijibao-flash-data",
+  "player": "../rufflehandheld/runtime/core/native_v020/ruffle-native.aarch64",
+  "digest": "aa080b95afc09825dfa455094bc54c5a5171a6b3090ab7c2fae898cb0905e320",
+  "multi": "../rufflehandheld/runtime/core/native_multifile/ruffle-native-multifile.aarch64",
+  "multi_digest": "dfbdcbf83883f268eb9a1210a72c5997391ec82b508ce0c3d7f4373ea3005ab5",
+  "exit": "pad-chord",
+  "arch": "aarch64",
+  "status": "candidate"
+}

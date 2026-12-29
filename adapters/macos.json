@@ -1,0 +1,14 @@
+{
+  "package": "desktop-command",
+  "frontend": "standalone",
+  "backend": "desktop",
+  "renderer": null,
+  "library": "../Jijibao Flash Games",
+  "state": "../Jijibao Flash Data",
+  "exit": "window-or-pad",
+  "arch": "any",
+  "status": "candidate",
+  "id": "macos",
+  "label": "Desktop macOS",
+  "player": "players/Ruffle.app/Contents/MacOS/ruffle"
+}

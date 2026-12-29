@@ -1,0 +1,55 @@
+name: Check and package
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu libsdl2-dev libcairo2-dev
+      - name: Test host inputs and build AArch64 module
+        run: |
+          python3 tools/validate.py
+          sh native/build.sh
+          cc -I/usr/include/SDL2 tests/pulse.c -lSDL2 -o build/pulse
+          JJF_TURBO=ht- LD_PRELOAD="$PWD/build/turbo.so" build/pulse
+          CC=aarch64-linux-gnu-gcc sh native/build.sh
+          cp build/turbo.so build/arm64.so
+          CC=aarch64-linux-gnu-gcc sh native/build.sh
+          cmp build/arm64.so build/turbo.so
+          SDL_VIDEODRIVER=dummy JJF_TEST_ARM_MODULE="$PWD/build/arm64.so" python3 -m unittest discover -s tests -v
+      - name: Reproduce all archives
+        run: |
+          python3 tools/pack.py --out dist/a
+          python3 tools/pack.py --out dist/b
+          diff -qr dist/a dist/b
+          (cd dist/a && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-bundles
+          path: dist/a/
+  draft:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-bundles
+          path: bundles
+      - name: Draft only; a maintainer must review before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v$(tr -d '\n' < VERSION)"
+          (cd bundles && sha256sum -c SHA256SUMS)
+          gh release create "$TAG" --verify-tag --draft --prerelease --title "$TAG" --notes 'Test builds, not hardware-certified. See compatibility evidence and third-party notices.' bundles/*

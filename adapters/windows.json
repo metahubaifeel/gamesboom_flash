@@ -1,0 +1,14 @@
+{
+  "package": "desktop-pythonw",
+  "frontend": "standalone",
+  "backend": "desktop",
+  "renderer": null,
+  "library": "../Jijibao Flash Games",
+  "state": "../Jijibao Flash Data",
+  "exit": "window-or-pad",
+  "arch": "any",
+  "status": "candidate",
+  "id": "windows",
+  "label": "Desktop Windows",
+  "player": "players/ruffle.exe"
+}
