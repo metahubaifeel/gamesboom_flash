@@ -39,8 +39,8 @@ static KeyOwners cap_owners(int vk,const int draft[NKEY]){
  KeyOwners o={{0},NULL,0};if(!vk)return o;
  for(int i=0;i<NKEY;i++){
     int v=draft[i];while(v && (v&255)!=vk)v>>=8;if(!v)continue;
-    if(!o.first)o.first=names[i];
-    size_t n=strlen(o.list);snprintf(o.list+n,sizeof(o.list)-n,"%s%s",o.count?" / ":"",names[i]);o.count++;
+    if(!o.first)o.first=ui_name(i);
+    size_t n=strlen(o.list);snprintf(o.list+n,sizeof(o.list)-n,"%s%s",o.count?" / ":"",ui_name(i));o.count++;
  }
 #ifndef NGP_SESSION_MOUSE
  if(!o.count){
@@ -54,47 +54,68 @@ static KeyOwners cap_owners(int vk,const int draft[NKEY]){
 static bool fits(TTF_Font *font,const char *s,int units){int w=0;return !TTF_SizeUTF8(font,s,&w,NULL) && w<=ui_px(units);}
 static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],int focus){
  int vk=draft[row];
- ink(r,11,18,32,255);SDL_RenderClear(r);
- SDL_Color white={237,242,252,255},mint={107,231,205,255},dim={132,147,164,255};
- /* Same header as the settings pages. */
- ink(r,16,26,44,255);SDL_Rect band={0,0,ui_px(640),ui_px(70)};SDL_RenderFillRect(r,&band);
- ink(r,38,62,86,255);SDL_Rect line={0,ui_px(69),ui_px(640),ui_px(2)};SDL_RenderFillRect(r,&line);
- char title[128],current[64];snprintf(title,sizeof(title),"%s → %s",names[row],label(vk,current));
- bool ok=text(r,small,26,12,dim,"按键映射 · 选择键盘键") && text(r,f,26,28,white,title);
- int top=76+ui_dy;
+ SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);SDL_RenderClear(r);
+ /* top bar */
+ bool ok=text(r,f,20,12,UI_TEXT,"Gamesboom");
+ ok=ok&&text(r,f,20+tw(f,"Gamesboom")+6,12,UI_ACCENT,"Flash");
+ ok=ok&&text(r,small,620-tw(small,TR("按键映射","Controls")),17,UI_MUTED,TR("按键映射","Controls"));
+ ui_round_rect(r,0,56,640,1,0,UI_STROKE);
+ char title[160],cur[64];
+ snprintf(title,sizeof(title),"%s  →  %s",ui_name(row),label(vk,cur));
+ ok=ok&&ui_text_fit(r,f,20,66,590,UI_TEXT,title);
+ ok=ok&&text(r,small,20,96,UI_MUTED,TR("选择这个手柄键要发送的键盘键 / 鼠标动作","Pick the keyboard key or mouse action this control sends"));
+ ui_panel(r,16,120,608,258,16,UI_SURFACE,UI_STROKE);
+ int top=130;
  for(int i=0;i<NCAPS;i++){
-    const Cap *c=caps+i;int x=28+58*c->col,y=top+48*c->row;bool enabled=available(row,c->vk);
+    const Cap *c=caps+i;int x=24+56*c->col,y=top+40*c->row;bool enabled=available(row,c->vk);
 #ifdef NGP_SESSION_MOUSE
     if(c->vk==NATIVE_SYSTEM && !enabled)continue;
 #endif
-    KeyOwners o=cap_owners(c->vk,draft);int width=c->width*58-4;
-    {   const int BR=i==focus?107:o.count?46:48,BG=i==focus?231:o.count?110:49,BB=i==focus?205:o.count?104:56;
-        ink(r,BR,BG,BB,255);SDL_Rect box={ui_px(x),ui_px(y),ui_px(width),ui_px(44)};SDL_RenderFillRect(r,&box);
-        ink(r,i==focus?14:18,i==focus?34:20,i==focus?38:26,255);SDL_Rect in={ui_px(x+1),ui_px(y+1),ui_px(width-2),ui_px(42)};SDL_RenderFillRect(r,&in);}
-    char buf[64];if(!text(r,f,x+6,y-4,enabled?white:dim,label(c->vk,buf)))return false;
-    if(o.count){
-        char badge[24];const char *s=o.list;
-        if(!fits(small,s,width-8)){snprintf(badge,sizeof(badge),"%s+%d",o.first,o.count-1);s=badge;
-            if(!fits(small,s,width-8))snprintf(badge,sizeof(badge),"%d 键",o.count);}
-        if(!text(r,small,x+5,y+24,enabled?mint:dim,s))return false;
+    KeyOwners o=cap_owners(c->vk,draft);int width=c->width*56-4;
+    char lab[64];const char *raw=label(c->vk,lab);
+    const char *lbl=raw;char shortlbl[32];
+    if(!strcmp(lab,"鼠标左键"))lbl=TR("左键","LMB");
+    else if(!strcmp(lab,"鼠标右键"))lbl=TR("右键","RMB");
+    else if(!strcmp(lab,"原生默认"))lbl=TR("原生","Native");
+    else if(!strcmp(lab,"未绑定"))lbl=TR("空","None");
+    else if(c->vk==NATIVE_SYSTEM)lbl=TR("原生","Native");
+    if(strlen(lbl)>9 && c->width<=2){snprintf(shortlbl,sizeof(shortlbl),"%s",ui_en?"Mouse":"鼠标");lbl=shortlbl;}
+    TTF_Font *kf=(strlen(lbl)<=1)?f:small;
+    if(i==focus){
+        ui_round_rect(r,x-1,y-1,width+2,38,9,UI_ACCENT);
+        ui_round_rect(r,x,y,width,36,8,UI_ACCENT);
+        int lw=tw(kf,lbl);
+        ok=ok&&text(r,kf,x+(width-lw)/2,y+(36-tw(kf,"Ag"))/2-1,UI_ACCENT_INK,lbl);
+    }else{
+        ui_panel(r,x,y,width,36,8,UI_SURFACE2,UI_STROKE);
+        int lw=tw(kf,lbl);
+        ok=ok&&text(r,kf,x+(width-lw)/2,y+(36-tw(kf,"Ag"))/2-1,enabled?UI_TEXT:UI_DIM,lbl);
+        if(o.count)ui_disc(r,x+width-6,y+6,2,UI_ACCENT2);
     }
  }
- KeyOwners owners_here=cap_owners(caps[focus].vk,draft);char detail[180],vlabel[64];
- snprintf(detail,sizeof(detail),"%s  ←  %s",label(caps[focus].vk,vlabel),owners_here.count?owners_here.list:caps[focus].vk?"暂无绑定":"不发送动作");
- ok=ok && text(r,fits(f,detail,560)?f:small,28,366,mint,detail);
- const char *note=vk>>16?"已选 3 项；X 移除一项后再添加":"键帽下方是手柄键；+数字 表示还有其他绑定";
+ char detail[220],vlabel[64];
+ KeyOwners here=cap_owners(caps[focus].vk,draft);
+ snprintf(detail,sizeof(detail),"%s  ←  %s",label(caps[focus].vk,vlabel),here.count?here.list:TR("暂无绑定","No action"));
+ ok=ok&&ui_text_fit(r,small,20,386,550,UI_ACCENT,detail);
+ const char *note=TR("键帽右上角圆点 = 已有其它手柄键使用；+数字 表示组合动作",
+                     "Dot = shared with another control; +N means combined actions");
 #ifdef NGP_SESSION_MOUSE
- if(row==SELECT_ROW||row==START_ROW)note="改绑后单放点按；Select + Start 仍直接退出";
- if(pointer_owns_row(row,draft_src))note="此组正控制鼠标；更改指针来源后使用此映射";
+ if(row==SELECT_ROW||row==START_ROW)note=TR("改绑后单放点按；Select + Start 仍直接退出游戏",
+                                           "Custom tap fires on release; Select + Start still exits");
+ if(pointer_owns_row(row,draft_src))note=TR("这组方向正控制鼠标；更改指针来源后恢复按键",
+                                             "These directions drive the pointer; change pointer source to use them");
 #endif
- ok=ok && text(r,small,28,394,dim,note);
- ink(r,42,44,50,255);SDL_Rect foot={0,ui_px(424),ui_px(640),ui_px(1)};SDL_RenderFillRect(r,&foot);
- SDL_Color key={107,231,205,255},lab={228,231,235,255};
- text(r,small,24,438,key,"A");text(r,small,40,438,lab,"添加");
- text(r,small,96,438,key,"X");text(r,small,112,438,lab,"移除");
- text(r,small,168,438,key,"B");text(r,small,184,438,lab,"选完返回");
- text(r,small,300,438,key,"X");text(r,small,316,438,lab,"恢复默认");
- ok=ok && text(r,small,470,438,dim,"M 丢弃修改");
+ ok=ok&&ui_text_fit(r,small,20,410,600,UI_MUTED,note);
+ ui_round_rect(r,0,430,640,1,0,UI_STROKE);
+ const SDL_Color key=UI_ACCENT,lab=UI_TEXT2;
+ int x=20;
+ ok=ok&&text(r,small,x,442,key,"A");x+=tw(small,"A")+5;
+ ok=ok&&text(r,small,x,442,lab,TR("添加","Add"));x+=tw(small,TR("添加","Add"))+16;
+ ok=ok&&text(r,small,x,442,key,"X");x+=tw(small,"X")+5;
+ ok=ok&&text(r,small,x,442,lab,TR("移除","Remove"));x+=tw(small,TR("移除","Remove"))+16;
+ ok=ok&&text(r,small,x,442,key,"B");x+=tw(small,"B")+5;
+ ok=ok&&text(r,small,x,442,lab,TR("选完返回","Done"));x+=tw(small,TR("选完返回","Done"))+16;
+ ok=ok&&text(r,small,x,442,UI_MUTED,TR("M 丢弃修改","M discard"));
  if(ok)SDL_RenderPresent(r);
  return ok;
 }

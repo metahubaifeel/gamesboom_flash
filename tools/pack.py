@@ -17,7 +17,7 @@ DESKTOP_TARGETS = ("linux", "windows", "macos")
 DOCS = (
     "README.md", "README.en.md", "LICENSE", "THIRD_PARTY.md", "VERSION",
     "VERSIONING.md", "CONTRIBUTING.md", "docs/acceptance.md", "docs/adapter.md", "docs/performance.md",
-    "compat/results.json",
+    "compat/results.json", "docs/ui.md",
 )
 OVERLAY = (
     "overlay/launch.py", "overlay/compile-face-profile.py", "overlay/flash-saves.py",
@@ -29,7 +29,7 @@ OVERLAY = (
     "theme/epic/flash/theme.xml", "theme/epic/poster.jpg", "theme/epic/controller.png",
 )
 DESKTOP_FILES = (
-    "core.py", "backends.py", "saves.py", "desktop.pyw", "entries/desktop.sh",
+    "core.py", "backends.py", "saves.py", "desktop.pyw", "ui_kit.py", "entries/desktop.sh",
     "tests/probe.py", "tests/desktop_smoke.py",
 )
 SOURCE_EXTRA = (
@@ -39,6 +39,7 @@ SOURCE_EXTRA = (
     "overlay/test-pointer.c", "overlay/test-turbo.c", "overlay/test-direction-editor.c",
     "overlay/test-keycap-owners.c", "overlay/test-progress-backups.sh",
     "overlay/arrowcursor.c", "overlay/rotate-boot-logo.sh", "overlay/install-card-extras.sh",
+    "overlay/ui-kit.h", "ui_kit.py", "handheld.py", "screen.py", "tests/test_ui.py",
     "overlay/sync_gamelist.py", "overlay/sync-gamelist.sh", "overlay/add_game.py",
     "tools/validate.py", "tests/test_launcher.py",
     "tests/test_screen.py", "tests/pulse.c", "native/turbo.c", "native/build.sh",
@@ -100,6 +101,8 @@ def package(target, out):
             files[prefix + Path(name).name] = checked(name)
         files[prefix + "adapters/" + target + ".json"] = checked("adapters/" + target + ".json")
         files[prefix + "manual.pdf"] = checked("docs/manual/manual.pdf")
+        for icon in sorted((ROOT / "theme/ui/icons").glob("*.png")):
+            files[prefix + "theme/ui/icons/" + icon.name] = checked("theme/ui/icons/" + icon.name)
         if target == "linux":
             files[prefix + "Launch.sh"] = checked("entries/desktop.sh")
         elif target == "macos":
@@ -116,6 +119,8 @@ def package(target, out):
         files["gamesboom_flash/manual.pdf"] = checked("docs/manual/manual.pdf")
         for boot in sorted((ROOT / "boot").glob("boot-*.bmp")):
             files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
+        for icon in sorted((ROOT / "theme/ui/icons").glob("*.png")):
+            files["gamesboom_flash/theme/ui/icons/" + icon.name] = checked("theme/ui/icons/" + icon.name)
         return archive(files, target, out)
     raise ValueError("Unknown package target: " + target)
 

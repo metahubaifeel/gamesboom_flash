@@ -1,6 +1,31 @@
-/* One visual language for the overlay: rounded cards, key pills and a short
- * fade/slide when the page changes. Drawing only; no input semantics here. */
+/* Gamesboom Flash overlay design system: one token set, reusable components. */
 #include <math.h>
+
+static bool ui_en;
+#define TR(zh,en) (ui_en ? (en) : (zh))
+
+/* Tokens: OLED-first dark palette, one mint accent, warm warning, coral danger. */
+static const SDL_Color UI_BG       = { 8, 11, 16, 255};
+static const SDL_Color UI_SURFACE  = {17, 22, 31, 255};
+static const SDL_Color UI_SURFACE2 = {24, 31, 43, 255};
+static const SDL_Color UI_SURFACE3 = {32, 41, 56, 255};
+static const SDL_Color UI_STROKE   = {43, 55, 74, 255};
+static const SDL_Color UI_SELECT   = {31, 48, 59, 255};
+static const SDL_Color UI_TEXT     = {244, 248, 252, 255};
+static const SDL_Color UI_TEXT2    = {186, 197, 212, 255};
+static const SDL_Color UI_MUTED    = {126, 141, 160, 255};
+static const SDL_Color UI_DIM      = { 73, 87, 105, 255};
+static const SDL_Color UI_ACCENT   = { 94, 231, 195, 255};
+static const SDL_Color UI_ACCENT2  = { 60, 180, 156, 255};
+static const SDL_Color UI_ACCENT_INK = { 7, 34, 30, 255};
+static const SDL_Color UI_BLUE     = {124, 171, 255, 255};
+static const SDL_Color UI_WARN     = {255, 190, 105, 255};
+static const SDL_Color UI_DANGER   = {255, 112, 126, 255};
+static const SDL_Color UI_DANGER_BG= { 58, 24, 32, 255};
+
+/* Spacing: 4 / 8 / 12 / 16 / 20 / 24 / 32. Radius: 8 / 12 / 16 / 999. */
+#define UI_PAD 16
+#define UI_GAP 8
 
 static int tw(TTF_Font *f, const char *s) {
     int w = 0;
@@ -10,8 +35,6 @@ static int tw(TTF_Font *f, const char *s) {
 static void ink(SDL_Renderer *r, int R, int G, int B, int A) {
     SDL_SetRenderDrawColor(r, (Uint8)R, (Uint8)G, (Uint8)B, (Uint8)(A * ui_alpha / 255));
 }
-/* TreeOS glyphs: one 16x16 line-art family, drawn from segments so no image
- * assets ship. Same stroke and grid for every row, teal when selected. */
 static void px_line(SDL_Renderer *r, float x0, float y0, float x1, float y1) {
     SDL_RenderDrawLineF(r, x0, y0, x1, y1);
 }
@@ -34,55 +57,95 @@ static void ring(SDL_Renderer *r, int x, int y, float cx, float cy, float rad, f
         seg(r, x, y, x0, y0, x1, y1);
     }
 }
+/* 16x16 monoline icon family; same grid and stroke weight everywhere. */
 static void icon(SDL_Renderer *r, int kind, int x, int y, int S) {
+    (void)S;
     static const float pad[] = {2,5, 12,5, 14,7, 14,11, 12,13, 2,13};
     static const float arrow[] = {2,1, 2,12, 5,9, 8,14, 10,13, 7,8, 11,8};
     static const float tri[] = {6,4.8, 11.5,8, 6,11.2};
     switch (kind) {
-    case 0: /* 按键映射：手柄轮廓 + 十字键 + 两个按键点 */
+    case 0: /* controller */
         poly(r, x, y, pad, 12);
         seg(r, x, y, 5, 8, 5, 10); seg(r, x, y, 4, 9, 6, 9);
         seg(r, x, y, 11, 8, 11, 9); seg(r, x, y, 12.5f, 9.5f, 12.5f, 10.5f);
         break;
-    case 1: /* 鼠标指针：光标箭头 */
+    case 1: /* pointer */
         poly(r, x, y, arrow, 14);
         break;
-    case 2: /* 屏幕亮度：太阳 */
+    case 2: /* brightness */
         ring(r, x, y, 8, 8, 3.2f, 0, 360);
         seg(r, x, y, 8, 1, 8, 3); seg(r, x, y, 8, 13, 8, 15);
         seg(r, x, y, 1, 8, 3, 8); seg(r, x, y, 13, 8, 15, 8);
         seg(r, x, y, 3.2f, 3.2f, 4.6f, 4.6f); seg(r, x, y, 11.4f, 11.4f, 12.8f, 12.8f);
         seg(r, x, y, 12.8f, 3.2f, 11.4f, 4.6f); seg(r, x, y, 4.6f, 11.4f, 3.2f, 12.8f);
         break;
-    case 3: /* 备份：向下存入托盘 */
+    case 3: /* backup */
         seg(r, x, y, 8, 1, 8, 9);
         seg(r, x, y, 5, 6, 8, 9); seg(r, x, y, 8, 9, 11, 6);
         seg(r, x, y, 2, 12, 2, 14); seg(r, x, y, 2, 14, 14, 14); seg(r, x, y, 14, 14, 14, 12);
         break;
-    case 4: /* 还原：逆时针回转箭头 */
+    case 4: /* restore */
         ring(r, x, y, 8, 8, 6, 150, 390);
         seg(r, x, y, 2.8f, 11, 1.9f, 7.6f); seg(r, x, y, 2.8f, 11, 6.4f, 11.4f);
         break;
-    case 5: /* 保存：圆圈对勾 */
+    case 5: /* save */
         ring(r, x, y, 8, 8, 6, 0, 360);
         seg(r, x, y, 4.4f, 8.2f, 6.9f, 10.8f); seg(r, x, y, 6.9f, 10.8f, 11.6f, 5.6f);
         break;
-    case 6: /* 继续游戏：圆圈播放 */
+    case 6: /* play */
         ring(r, x, y, 8, 8, 6.5f, 0, 360);
         poly(r, x, y, tri, 6);
         break;
-    case 7: /* 退出：电源 */
+    case 7: /* exit */
         ring(r, x, y, 8, 9, 5.5f, -60, 240);
         seg(r, x, y, 8, 1, 8, 8);
         break;
-    case 8: /* 摇杆/校准：十字准星 */
+    case 8: /* stick */
         ring(r, x, y, 8, 8, 5.5f, 0, 360);
         seg(r, x, y, 8, 1, 8, 15); seg(r, x, y, 1, 8, 15, 8);
         break;
+    case 9: /* language */
+        ring(r, x, y, 8, 8, 6, 0, 360);
+        seg(r, x, y, 2.2f, 8, 13.8f, 8);
+        seg(r, x, y, 8, 2, 8, 14);
+        seg(r, x, y, 4.2f, 4.2f, 11.8f, 4.2f);
+        seg(r, x, y, 4.2f, 11.8f, 11.8f, 11.8f);
+        break;
+    case 10: /* volume */
+        seg(r, x, y, 2, 6, 5, 6);
+        seg(r, x, y, 5, 6, 8, 3);
+        seg(r, x, y, 8, 3, 8, 13);
+        seg(r, x, y, 8, 13, 5, 10);
+        seg(r, x, y, 5, 10, 2, 10);
+        seg(r, x, y, 2, 10, 2, 6);
+        ring(r, x, y, 9, 8, 4.5f, -48, 48);
+        break;
     }
-    (void)S;
 }
 static const char *game_title(void) {
     const char *e = getenv("FLASH_GAME_TITLE");
-    return e && *e ? e : "Flash 游戏";
+    return e && *e ? e : TR("Flash 游戏", "Flash Game");
 }
+
+/* Forward declarations: components live in ui-kit.h, included after the base
+ * drawing helpers in quick-menu.c; keyboard-grid.h may call them earlier. */
+static void ui_round_rect(SDL_Renderer *r,int x,int y,int w,int h,int rad,SDL_Color col);
+static void ui_disc(SDL_Renderer *r,int cx,int cy,int rad,SDL_Color col);
+static void ui_panel(SDL_Renderer *r,int x,int y,int w,int h,int rad,SDL_Color fill,SDL_Color stroke);
+static void ui_focus_panel(SDL_Renderer *r,int x,int y,int w,int h,int rad,bool selected,bool danger);
+static bool ui_keycap(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,const char *label,bool active);
+static int ui_pill(SDL_Renderer *r,TTF_Font *f,int x,int y,int h,const char *label,SDL_Color bg,SDL_Color fg);
+static void ui_progress(SDL_Renderer *r,int x,int y,int w,int h,int pct,SDL_Color fill);
+static bool ui_text_fit(SDL_Renderer *r,TTF_Font *f,int x,int y,int maxw,SDL_Color col,const char *s);
+static const char *ui_shorten(const char *src,char *buf,size_t n,size_t maxchars);
+
+#ifdef NGP_FREE_KEYS
+static const char *ui_name(int i){return (ui_en && i>=0 && i<NKEY)?names_en[i]:names[i];}
+#endif
+#ifdef NGP_SESSION_MOUSE
+static const char *ui_source_name(int i){return (ui_en && i>=0 && i<4)?source_names_en[i]:source_names[i];}
+static const char *ui_source_desc(int i){
+    if(ui_en){static const char *d[]={"Do not move the pointer","Control the pointer with the left stick","Control the pointer with the right stick","Control the pointer with the D-pad"};return d[i&3];}
+    static const char *d[]={"不移动指针","用左摇杆控制指针","用右摇杆控制指针","用十字键控制指针"};return d[i&3];
+}
+#endif

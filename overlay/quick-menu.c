@@ -25,6 +25,7 @@ extern void TTF_CloseFont(TTF_Font *);
 extern int TTF_SizeUTF8(TTF_Font *,const char *,int *,int *);
 extern SDL_Surface *TTF_RenderUTF8_Blended(TTF_Font *,const char *,SDL_Color);
 
+static bool ui_en, saved_ui_en;
 static float stick_deadzone=0.20f, stick_curve=1.0f;
 static float saved_deadzone=0.20f, saved_curve=1.0f;
 static unsigned click_count;
@@ -78,8 +79,8 @@ SDL_AudioDeviceID SDL_OpenAudioDevice(const char *dev,int capture,const SDL_Audi
 #include "menu-stick.h"
 #define HOME_HELP "左摇杆 / 十字键导航   A 确定   FN 返回游戏"
 #define HOME_HELP_HINT "改动回首页保存才生效"
-#define HOME_ROWS 10
-enum { HOME_BIND=0, HOME_STICK=1, HOME_POINTER=2, HOME_BRIGHT=3, HOME_VOLUME=4, HOME_BACKUP=5, HOME_RESTORE=6, HOME_SAVE=7, HOME_RESUME=8, HOME_EXIT=9 };
+#define HOME_ROWS 11
+enum { HOME_BIND=0, HOME_STICK=1, HOME_POINTER=2, HOME_BRIGHT=3, HOME_VOLUME=4, HOME_BACKUP=5, HOME_RESTORE=6, HOME_LANG=7, HOME_SAVE=8, HOME_RESUME=9, HOME_EXIT=10 };
 /* Panel backlight: discover the actual /sys/class/backlight device. ArkOS,
  * ArkOS4Clone and ROCKNIX use different names/maxima; no root is needed when
  * udev makes the brightness node group-writable, otherwise the menu reports unavailable. */
@@ -316,6 +317,7 @@ static bool read_base(void){
 }
 #endif
 static bool dirty_layout(const int next[NKEY]){
+    if(ui_en!=saved_ui_en)return true;
 #ifdef NGP_SESSION_MOUSE
     if(draft_src!=mouse_src || turbo_draft!=turbo_mask)return true;
     if(fabsf(stick_deadzone-saved_deadzone)>0.001f || fabsf(stick_curve-saved_curve)>0.001f)return true;
@@ -329,6 +331,7 @@ static bool save_layout(const int next[NKEY]){
     int fd=mkstemp(tmp),ok=0;
     if(fd>=0){
         bool good=true;
+        if(dprintf(fd,"#ui_lang=%d\n",ui_en?1:0)<0)good=false;
 #ifdef NGP_SESSION_MOUSE
         if(dprintf(fd,"#stick_deadzone=%d\n",(int)(stick_deadzone*100.0f+0.5f))<0)good=false;
         if(dprintf(fd,"#stick_curve=%d\n",(int)(stick_curve*100.0f+0.5f))<0)good=false;
@@ -348,7 +351,7 @@ static bool save_layout(const int next[NKEY]){
         }
         if(fsync(fd))good=false;
         if(close(fd))good=false;
-        if(good && rename(tmp,path)==0){ memcpy(idx,next,sizeof(idx));ok=1;
+        if(good && rename(tmp,path)==0){ memcpy(idx,next,sizeof(idx));ok=1;saved_ui_en=ui_en;
 #ifdef NGP_SESSION_MOUSE
             turbo_mask=turbo_draft;mouse_src=draft_src;mouse_stop_motion();
             saved_deadzone=stick_deadzone;saved_curve=stick_curve;
@@ -361,12 +364,12 @@ static bool save_layout(const int next[NKEY]){
 static const char *label(int n,char out[64]){
     if((n>=65 && n<=90)||(n>=48 && n<=57)){out[0]=(char)n;out[1]=0;return out;}
 #ifdef NGP_SESSION_MOUSE
-    if(n>255){out[0]=0;for(;n;n>>=8){int k=n&255;char b[64];size_t used=strlen(out);snprintf(out+used,64-used,"%s%s",used?"+":"",k==MOUSE_LEFT_ACTION?"左键":k==MOUSE_RIGHT_ACTION?"右键":label(k,b));}return out;}
-    if(n==NATIVE_SYSTEM)return "原生默认";
-    if(n==MOUSE_LEFT_ACTION)return "鼠标左键";
-    if(n==MOUSE_RIGHT_ACTION)return "鼠标右键";
+    if(n>255){out[0]=0;for(;n;n>>=8){int k=n&255;char b[64];size_t used=strlen(out);snprintf(out+used,64-used,"%s%s",used?"+":"",k==MOUSE_LEFT_ACTION?(ui_en?"LMB":"左键"):k==MOUSE_RIGHT_ACTION?(ui_en?"RMB":"右键"):label(k,b));}return out;}
+    if(n==NATIVE_SYSTEM)return ui_en?"Native":"原生默认";
+    if(n==MOUSE_LEFT_ACTION)return ui_en?"Mouse L":"鼠标左键";
+    if(n==MOUSE_RIGHT_ACTION)return ui_en?"Mouse R":"鼠标右键";
 #endif
-    switch(n){case 0:return "未绑定";case 9:return "Tab";case 16:return "Shift";case 17:return "Ctrl";case 37:return "←";case 38:return "↑";case 39:return "→";case 40:return "↓";case 32:return "空格";case 13:return "回车";case 27:return "Esc";}
+    switch(n){case 0:return ui_en?"Unbound":"未绑定";case 9:return "Tab";case 16:return "Shift";case 17:return "Ctrl";case 37:return "←";case 38:return "↑";case 39:return "→";case 40:return "↓";case 32:return ui_en?"Space":"空格";case 13:return ui_en?"Enter":"回车";case 27:return "Esc";}
     snprintf(out,16,"VK%d",n);return out;
 }
 /* Only scale the layout and font request. Copy the resulting glyph surface
@@ -385,7 +388,8 @@ static TTF_Font *open_ui_font(int px){
     return NULL;
 }
 static bool text(SDL_Renderer *r,TTF_Font *font,int x,int y,SDL_Color col,const char *s){
-    SDL_Surface *surf=TTF_RenderUTF8_Blended(font,s,col);if(!surf)return false;
+    if(!s||!*s)return true;
+    SDL_Surface *surf=TTF_RenderUTF8_Blended(font,s,col);if(!surf){fprintf(stderr,"[ui] text render failed: %s\n",s);return false;}
     SDL_Rect rect={ui_px(x),ui_px(y),surf->w,surf->h}; SDL_Texture *t=SDL_CreateTextureFromSurface(r,surf);SDL_FreeSurface(surf);
     if(!t)return false;
     SDL_SetTextureAlphaMod(t,(Uint8)ui_alpha);
@@ -557,7 +561,7 @@ static bool write_restore_request(const char *id) {
 /* The frozen player's loaded RON actions are the live choice pool.
  * Exchange the owner of an action rather than mapping multiple buttons to
  * one logical slot (which would break independent button releases). */
-enum Page { HOME, BINDINGS, KEYBOARD, POINTER_SOURCE, RESTORE_PICK, RESTORE_CONFIRM, STICK_TEST };
+enum Page { HOME, BINDINGS, KEYBOARD, POINTER_SOURCE, RESTORE_PICK, RESTORE_CONFIRM, EXIT_CONFIRM, STICK_TEST };
 /* File backups are NOT VM save states. Selecting one must never quit the game.
  * Confirmation defaults to cancel; only an explicit second choice queues it. */
 static int restore_choice(enum Page *page,int *row,int *picked,bool accept){
@@ -572,8 +576,8 @@ static int restore_choice(enum Page *page,int *row,int *picked,bool accept){
     return write_restore_request(snap_id[*picked])?1:-1;
 }
 static const char *restore_help(enum Page page){
-    return page==RESTORE_CONFIRM?"仅还原进度文件 · 不回到截图时刻"
-        :"进度备份不是即时存档 · 截图仅供识别";
+    if(page==RESTORE_CONFIRM)return ui_en?"Restores save files only, not the game moment":"仅还原进度文件 · 不回到截图时刻";
+    return ui_en?"Save backup, not a save state; thumbnail is only an identifier":"进度备份不是即时存档 · 截图仅供识别";
 }
 #ifdef NGP_FREE_KEYS
 #include "keyboard-grid.h"
@@ -661,15 +665,9 @@ static void ui_disc(SDL_Renderer *r,int cx,int cy,int rad,SDL_Color col){
         SDL_RenderDrawLine(r,cx-dx,cy+dy,cx+dx,cy+dy);
     }
 }
-static void ui_slider(SDL_Renderer *r,int x,int y,int w,int pct){
-    const SDL_Color track={38,48,62,255},accent={86,224,194,255},knob={244,247,250,255};
-    if(pct<0)pct=0;if(pct>100)pct=100;
-    ui_round_rect(r,x,y,w,6,3,track);
-    int fw=w*pct/100;
-    if(fw>2)ui_round_rect(r,x,y,fw,6,fw<6?fw/2:3,accent);
-    int kx=x+fw;if(kx<x+6)kx=x+6;if(kx>x+w-6)kx=x+w-6;
-    ui_disc(r,ui_px(kx),ui_px(y+3),ui_px(7),knob);
-}
+#include "ui-kit.h"
+
+static int ui_picked;
 static SDL_Texture *menu_bg;
 static TTF_Font *ui_large;
 static void draw_backdrop(SDL_Renderer *r){
@@ -678,247 +676,477 @@ static void draw_backdrop(SDL_Renderer *r){
         if(!menu_bg){
             SDL_Surface *surf=SDL_CreateRGBSurfaceWithFormatFrom(thumb_rgb,THUMB_W,THUMB_H,24,THUMB_W*3,SDL_PIXELFORMAT_RGB24);
             if(surf){menu_bg=SDL_CreateTextureFromSurface(r,surf);SDL_FreeSurface(surf);
-                if(menu_bg)SDL_SetTextureColorMod(menu_bg,78,84,94);}
+                if(menu_bg)SDL_SetTextureColorMod(menu_bg,112,120,132);}
         }
         if(menu_bg){
             SDL_Rect dst={0,0,ui_px(640),ui_px(480)};
             SDL_RenderCopy(r,menu_bg,NULL,&dst);
             SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-            ink(r,4,6,10,206);SDL_Rect scrim={0,0,ui_px(640),ui_px(480)};SDL_RenderFillRect(r,&scrim);
+            ui_alpha=255;ink(r,5,7,11,186);SDL_Rect scrim={0,0,ui_px(640),ui_px(480)};SDL_RenderFillRect(r,&scrim);
             SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
             return;
         }
     }
-    ink(r,8,11,16,255);SDL_RenderClear(r);
+    SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);
+    SDL_RenderClear(r);
 }
-static bool paint_header(SDL_Renderer *r,TTF_Font *f,TTF_Font *small){
-    const SDL_Color title={240,244,248,255},quiet={142,153,166,255};
+
+static bool ui_hint(SDL_Renderer *r,TTF_Font *f,int x,int y,const char *key,const char *lab,int *out_x){
+    bool ok=true;
+    if(key&&*key){ok=ok&&text(r,f,x,y,UI_ACCENT,key);x+=tw(f,key)+5;}
+    if(lab&&*lab){ok=ok&&text(r,f,x,y,UI_TEXT2,lab);x+=tw(f,lab);}
+    if(out_x)*out_x=x+14;
+    return ok;
+}
+static void paint_footer(SDL_Renderer *r,TTF_Font *small,const char *const keys[],const char *const labs[],int n){
+    ui_round_rect(r,0,434,640,1,0,UI_STROKE);
+    int x=20;
+    for(int i=0;i<n;i++){
+        int nx=20;
+        ui_hint(r,small,x,443,keys[i],labs[i],&nx);
+        if(nx>630)break;
+        x=nx;
+    }
+}
+static bool paint_topbar(SDL_Renderer *r,TTF_Font *f,TTF_Font *small){
     draw_backdrop(r);
-    char game[64];snprintf(game,sizeof(game),"%s",game_title());
-    while(tw(small,game)>250 && strlen(game)>4)game[strlen(game)-4]=0;
-    return text(r,f,28,16,title,"Gamesboom") &&
-           text(r,f,28+tw(f,"Gamesboom")+8,16,(SDL_Color){86,224,194,255},"Flash") &&
-           text(r,small,612-tw(small,game),22,quiet,game);
+    ui_round_rect(r,20,14,26,26,8,UI_ACCENT);
+    bool ok=text(r,f,20+(26-tw(f,"G"))/2,12,UI_ACCENT_INK,"G");
+    ok=ok&&text(r,f,54,12,UI_TEXT,"Gamesboom");
+    ok=ok&&text(r,f,54+tw(f,"Gamesboom")+6,12,UI_ACCENT,"Flash");
+    char game[80];ui_shorten(game_title(),game,sizeof(game),ui_en?18:12);
+    int gw=tw(small,game)+22;
+    if(gw>230)gw=230;
+    int gx=620-gw;
+    ui_panel(r,gx,13,gw,28,14,UI_SURFACE,UI_STROKE);
+    ok=ok&&ui_text_fit(r,small,gx+11,18,gw-20,UI_TEXT2,game);
+    ui_round_rect(r,0,55,640,1,0,UI_STROKE);
+    return ok;
+}
+static bool paint_heading(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const char *title,const char *sub){
+    bool ok=ui_text_fit(r,f,20,66,600,UI_TEXT,title);
+    if(sub&&*sub)ok=ok&&ui_text_fit(r,small,20,96,600,UI_MUTED,sub);
+    return ok;
+}
+static bool paint_status_line(SDL_Renderer *r,TTF_Font *small,const char *status){
+    if(!status||!*status||!strcmp(status,"设置仅用于这款游戏")||!strcmp(status,"当前生效的键位")||
+       !strcmp(status,"Settings apply to this game only")||!strcmp(status,"Active layout"))return true;
+    bool warn=strstr(status,"失败")||strstr(status,"不可用")||strstr(status,"未保存")||strstr(status,"丢弃")||
+              strstr(status,"Failed")||strstr(status,"Unavailable")||strstr(status,"Unsaved")||strstr(status,"discard");
+    ui_disc(r,24,415,3,warn?UI_WARN:UI_ACCENT2);
+    return ui_text_fit(r,small,34,406,586,warn?UI_WARN:UI_TEXT2,status);
+}
+static const char *home_name(int i){
+    static const char *zh[]={"按键映射","摇杆与指针测试","鼠标指针","屏幕亮度","音量","备份进度","还原进度","界面语言","保存设置","继续游戏","退出游戏"};
+    static const char *en[]={"Controls","Stick & Pointer Test","Mouse Pointer","Brightness","Volume","Back Up Saves","Restore Saves","Language","Save Settings","Resume Game","Quit Game"};
+    if(i<0||i>=HOME_ROWS)return "";
+    return ui_en?en[i]:zh[i];
+}
+static const char *home_nav(int i){
+    static const char *zh[]={"按键映射","摇杆与指针测试","鼠标指针","屏幕亮度","音量","备份进度","还原进度","界面语言","保存设置","继续游戏","退出游戏"};
+    static const char *en[]={"Controls","Stick Test","Pointer","Brightness","Volume","Back Up","Restore","Language","Save","Resume","Quit"};
+    if(i<0||i>=HOME_ROWS)return "";
+    return ui_en?en[i]:zh[i];
+}
+static int home_icon(int i){
+    static const int map[]={0,8,1,2,10,3,4,9,5,6,7};
+    return (i>=0&&i<HOME_ROWS)?map[i]:0;
+}
+static const char *home_eyebrow(int i){
+    if(ui_en){static const char *e[]={"CONTROLS","CALIBRATION","POINTER","DISPLAY","AUDIO","SAVES","SAVES","LANGUAGE","SESSION","SESSION","SESSION"};return (i>=0&&i<HOME_ROWS)?e[i]:"";}
+    static const char *e[]={"控制","校准","指针","显示","声音","存档","存档","语言","会话","会话","会话"};return (i>=0&&i<HOME_ROWS)?e[i]:"";
+}
+static void home_desc(int i,const char **a,const char **b){
+    static const char *zh[][2]={
+        {"编辑 24 个手柄按键","支持键盘、鼠标与连发"},
+        {"实时查看轴值与按键","调整死区、曲线并测试点击"},
+        {"选择移动指针的来源","关闭或使用左/右摇杆、十字键"},
+        {"即时调整背光亮度","左右键每次调整一步"},
+        {"系统音量 0–100%","实体音量键同步显示"},
+        {"整树复制并校验存档文件","不是即时存档"},
+        {"先自动备份当前进度","下次启动时还原所选备份"},
+        {"切换中文 / English","保存设置后记住选择"},
+        {"写入当前游戏的按键、指针、","摇杆与连发配置"},
+        {"关闭菜单并回到当前游戏","未保存修改会丢弃"},
+        {"结束当前游戏并返回系统","也可按 Select + Start"}};
+    static const char *en[][2]={
+        {"Edit 24 controls","Keyboard, mouse and turbo"},
+        {"Live axes and button test","Tune deadzone, curve and clicks"},
+        {"Choose what moves the pointer","Off, left/right stick or D-pad"},
+        {"Adjust backlight instantly","Left / Right changes one step"},
+        {"System volume 0–100%","Hardware keys show the same OSD"},
+        {"Copy and verify save files","Not an emulator save state"},
+        {"Backs up current saves first","Applies on next launch"},
+        {"Switch between English / 中文","Saved with your settings"},
+        {"Save controls, pointer,","stick and turbo for this game"},
+        {"Close the menu and resume","Unsaved changes are discarded"},
+        {"Close the game and return","Select + Start works in game too"}};
+    if(i<0||i>=HOME_ROWS)i=0;
+    *a=ui_en?en[i][0]:zh[i][0];*b=ui_en?en[i][1]:zh[i][1];
+}
+static bool paint_stick_axis(SDL_Renderer *r,TTF_Font *small,int cx,int cy,int rad,const char *label,int ax,int ay){
+    bool ok=text(r,small,cx-tw(small,label)/2,cy-rad-22,UI_MUTED,label);
+    ui_disc(r,cx,cy,rad,UI_SURFACE3);
+    ui_disc(r,cx,cy,rad-2,UI_SURFACE2);
+    ui_disc(r,cx,cy,(int)(rad*stick_deadzone+0.5f),UI_SELECT);
+    ui_disc(r,cx,cy,1,UI_ACCENT2);
+    float nx=clampf(ax/32768.0f,-1,1),ny=clampf(ay/32768.0f,-1,1);
+    int dx=cx+(int)(nx*rad*.72f),dy=cy+(int)(ny*rad*.72f);
+    ui_disc(r,dx,dy,5,UI_ACCENT);
+    char v[40];snprintf(v,sizeof(v),"%d / %d",ax,ay);
+    ok=ok&&text(r,small,cx-tw(small,v)/2,cy+rad+8,UI_TEXT2,v);
+    return ok;
 }
 static bool paint_home_deck(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
-    const SDL_Color fg={238,242,247,255},dim={145,156,170,255},accent={86,224,194,255},warn={240,164,93,255};
-    const SDL_Color nav={15,21,29,255},detail={17,24,33,255},sel={35,52,68,255},sep={31,42,54,255};
-    if(!paint_header(r,f,small))return false;
-    ui_round_rect(r,20,54,244,324,18,nav);
-    ui_round_rect(r,276,54,344,324,18,detail);
-    static const char *items[]={"按键映射","摇杆与指针测试","鼠标指针","屏幕亮度","音量","备份进度","还原进度","保存设置","继续游戏","退出游戏"};
-    int top=60,step=31;
-    for(int i=0;i<HOME_ROWS;i++){
-        int ry=top+step*i;
-        if(i==row)ui_round_rect(r,27,ry,230,28,9,sel);
-        if(i>0&&i!=row&&i-1!=row)ui_round_rect(r,40,ry-1,200,1,0,sep);
-        bool ok=text(r,f,40,ry+2,i==row?(SDL_Color){246,249,252,255}:(SDL_Color){206,213,222,255},items[i]);
-        if(!ok)return false;
-    }
+    if(!paint_topbar(r,f,small))return false;
     TTF_Font *big=ui_large?ui_large:f;
-    const char *title=items[row];
-    char eyebrow[32]="SESSION";
-    if(row==HOME_BIND)snprintf(eyebrow,sizeof(eyebrow),"CONTROLS");
-    else if(row==HOME_STICK)snprintf(eyebrow,sizeof(eyebrow),"CALIBRATION");
-    else if(row==HOME_POINTER)snprintf(eyebrow,sizeof(eyebrow),"POINTER");
-    else if(row==HOME_BRIGHT)snprintf(eyebrow,sizeof(eyebrow),"DISPLAY");
-    else if(row==HOME_VOLUME)snprintf(eyebrow,sizeof(eyebrow),"AUDIO");
-    else if(row==HOME_BACKUP||row==HOME_RESTORE)snprintf(eyebrow,sizeof(eyebrow),"SAVES");
-    bool ok=text(r,small,298,74,accent,eyebrow);
-    ok=ok&&text(r,f,298,98,fg,title);
-    if(row==HOME_BRIGHT){
-        char v[32];int pct=brightness>=0?brightness*100/bright_max:-1;
-        if(pct>=0){snprintf(v,sizeof(v),"%d%%",pct);ok=ok&&text(r,big,298,128,fg,v);ui_slider(r,298,186,280,pct);ok=ok&&text(r,small,298,212,dim,"左右调整 · 即改即生效");}
-        else{ok=ok&&text(r,big,298,128,dim,"不可用");ok=ok&&text(r,small,298,212,dim,"没有可写的背光设备");}
-    }else if(row==HOME_VOLUME){
-        char v[32];int pct=volume>=0?volume:-1;
-        if(pct>=0){snprintf(v,sizeof(v),"%d%%",pct);ok=ok&&text(r,big,298,128,fg,v);ui_slider(r,298,186,280,pct);ok=ok&&text(r,small,298,212,dim,"左右调整 · 实体音量键同步显示");}
-        else{ok=ok&&text(r,big,298,128,dim,"不可用");ok=ok&&text(r,small,298,212,dim,"未找到 amixer Playback 控件");}
+    bool ok=true;
+    /* Left navigation card */
+    ui_panel(r,16,62,232,336,16,UI_SURFACE,UI_STROKE);
+    int top=67;
+    for(int i=0;i<HOME_ROWS;i++){
+        int ry=top+29*i;
+        bool sel=i==row;
+        if(sel)ui_focus_panel(r,22,ry,220,27,8,true,false);
+        else if(i>0&&i-1!=row)ui_round_rect(r,52,ry-1,180,1,0,UI_SURFACE2);
+        SDL_Color ic=sel?UI_ACCENT:UI_MUTED;
+        SDL_Color tx=sel?UI_TEXT:UI_TEXT2;
+        SDL_SetRenderDrawColor(r,ic.r,ic.g,ic.b,255);
+        icon(r,home_icon(i),37,ry+5,16);
+        char val[48]="";bool hasval=true;
+        if(i==HOME_BIND||i==HOME_STICK)hasval=false;
+        else if(i==HOME_POINTER){
+            static const char *en[]={"None","Left","Right","D-pad"};
+            snprintf(val,sizeof(val),"%s",ui_en?en[draft_src&3]:ui_source_name(draft_src));
+        }
+        else if(i==HOME_BRIGHT){if(brightness>=0)snprintf(val,sizeof(val),"%d%%",brightness*100/bright_max);else snprintf(val,sizeof(val),"%s",TR("不可用","Off"));}
+        else if(i==HOME_VOLUME){if(volume>=0)snprintf(val,sizeof(val),"%d%%",volume);else snprintf(val,sizeof(val),"%s",TR("不可用","Off"));}
+        else if(i==HOME_RESTORE&&restore_pending())snprintf(val,sizeof(val),"%s",TR("已排队","Queued"));
+        else if(i==HOME_SAVE&&dirty_layout(draft))snprintf(val,sizeof(val),"%s",TR("有改动","Unsaved"));
+        else if(i==HOME_RESUME&&dirty_layout(draft))snprintf(val,sizeof(val),"%s",TR("丢弃","Discard"));
+        else if(i==HOME_LANG)snprintf(val,sizeof(val),"%s",ui_en?"EN":"中文");
+        else if(i==HOME_EXIT)snprintf(val,sizeof(val),"%s",TR("回系统","ES"));
+        else hasval=false;
+        int vw=hasval?tw(small,val)+6:0;
+        if(vw>88)vw=88;
+        int maxw=216-28-vw-10;
+        if(i==HOME_POINTER&&vw>78)maxw=216-28-10;
+        ok=ok&&ui_text_fit(r,f,56,ry+1,maxw,tx,home_nav(i));
+        if(!hasval)ok=ok&&text(r,small,220,ry+7,sel?UI_ACCENT:UI_DIM,"›");
+        else if(vw>0){
+            char shortv[32];ui_shorten(val,shortv,sizeof(shortv),ui_en?9:5);
+            ok=ok&&text(r,small,232-tw(small,shortv),ry+7,sel?UI_ACCENT:UI_MUTED,shortv);
+        }
+    }
+    /* Right detail card */
+    ui_panel(r,256,62,368,336,16,UI_SURFACE,UI_STROKE);
+    ui_round_rect(r,272,78,34,34,11,UI_SURFACE3);
+    SDL_SetRenderDrawColor(r,UI_ACCENT.r,UI_ACCENT.g,UI_ACCENT.b,255);
+    icon(r,home_icon(row),281,87,16);
+    ok=ok&&text(r,small,318,81,UI_ACCENT,home_eyebrow(row));
+    ok=ok&&ui_text_fit(r,f,272,114,336,UI_TEXT,home_name(row));
+    const char *d1,*d2;home_desc(row,&d1,&d2);
+    if(row==HOME_BRIGHT||row==HOME_VOLUME){
+        int pct=-1;
+        if(row==HOME_BRIGHT&&brightness>=0)pct=brightness*100/bright_max;
+        if(row==HOME_VOLUME&&volume>=0)pct=volume;
+        if(pct>=0){
+            char v[32];snprintf(v,sizeof(v),"%d%%",pct);
+            ok=ok&&text(r,big,272,146,UI_TEXT,v);
+            ui_progress(r,272,202,336,9,pct,UI_ACCENT);
+            ok=ok&&ui_text_fit(r,small,272,222,336,UI_MUTED,d1);
+            ok=ok&&ui_text_fit(r,small,272,246,336,UI_MUTED,d2);
+            ok=ok&&ui_pill(r,small,272,286,24,TR("左右调整 · 即改即生效","Left / Right · live"),UI_SURFACE3,UI_TEXT2);
+        }else{
+            ok=ok&&text(r,f,272,150,UI_MUTED,TR("不可用","Unavailable"));
+            ok=ok&&ui_text_fit(r,small,272,222,336,UI_MUTED,d1);
+        }
     }else if(row==HOME_POINTER){
-        ok=ok&&text(r,big,298,128,fg,source_names[draft_src]);
-        ok=ok&&text(r,small,298,212,dim,"A 选择指针来源：无 / 左摇杆 / 右摇杆 / 十字键");
         for(int i=0;i<4;i++){
-            int x=298,y=238+i*23;
-            if(i==draft_src)ui_disc(r,ui_px(x+5),ui_px(y+8),4,accent);
-            else ui_disc(r,ui_px(x+5),ui_px(y+8),3,sep);
-            ok=ok&&text(r,small,x+18,y,i==draft_src?accent:dim,source_names[i]);
+            int y=160+i*38;
+            bool s=i==draft_src;
+            if(s)ui_focus_panel(r,272,y,336,32,10,true,false);
+            SDL_Color c=s?UI_ACCENT:UI_MUTED;
+            ui_disc(r,286,y+16,7,UI_STROKE);
+            ui_disc(r,286,y+16,5,UI_SURFACE);
+            if(s)ui_disc(r,286,y+16,3,UI_ACCENT);
+            ok=ok&&ui_text_fit(r,small,304,y+7,270,s?UI_TEXT:UI_TEXT2,ui_source_name(i));
+            if(i==mouse_src)ok=ok&&text(r,small,604-tw(small,TR("当前","Active")),y+7,UI_ACCENT2,TR("当前","Active"));
         }
+        ok=ok&&ui_text_fit(r,small,272,320,336,UI_MUTED,d1);
+        ok=ok&&ui_text_fit(r,small,272,342,336,UI_MUTED,d2);
     }else if(row==HOME_BIND){
-        char v[64];const char *face[]={"A","B","X","Y"};
+        const char *face[4]={"A","B","X","Y"};
         for(int i=0;i<4;i++){
-            int y=142+i*34;
-            ok=ok&&text(r,small,298,y,accent,face[i]);
-            const char *val=label(draft[i],v);
-            ok=ok&&text(r,f,334,y-3,fg,val);
-            if(i<3&&(turbo_draft&(1u<<i))){const char *tag=(turbo_draft&(1u<<(i+SELECT_ROW)))?"连发·点按":"连发·按住";ok=ok&&text(r,small,608-tw(small,tag),y,dim,tag);}
+            int y=156+i*36;
+            ok=ok&&ui_keycap(r,f,272,y,30,28,face[i],false);
+            char raw[64];const char *lv=label(draft[i],raw);
+            ok=ok&&ui_text_fit(r,f,312,y+2,220,UI_TEXT,lv);
+            if(i<3&&(turbo_draft&(1u<<i))){
+                const char *tag=(turbo_draft&(1u<<(i+SELECT_ROW)))?TR("连发·点按","Turbo · latch"):TR("连发·按住","Turbo · hold");
+                ok=ok&&text(r,small,550-tw(small,tag),y+7,UI_ACCENT2,tag);
+            }
         }
-        ok=ok&&text(r,small,298,288,dim,"24 项可编辑：按键、方向、连发、鼠标动作");
-        ok=ok&&text(r,small,298,312,dim,"A 打开映射 · 修改后回首页保存");
+        ok=ok&&ui_text_fit(r,small,272,314,336,UI_MUTED,d1);
+        ok=ok&&ui_text_fit(r,small,272,336,336,UI_MUTED,d2);
     }else if(row==HOME_STICK){
-        char l[48],rr[48];snprintf(l,sizeof(l),"左  %d / %d",raw_left.x,raw_left.y);snprintf(rr,sizeof(rr),"右  %d / %d",raw_right.x,raw_right.y);
-        ok=ok&&text(r,f,298,140,fg,l)&&text(r,f,298,176,fg,rr);
-        char s[64];snprintf(s,sizeof(s),"死区 %d%%  ·  曲线 %.2fx",(int)(stick_deadzone*100+0.5f),stick_curve);
-        ok=ok&&text(r,small,298,214,dim,s);
-        ok=ok&&text(r,small,298,246,dim,"A 进入实时测试 / 点击靶心 / 曲线调整");
-    }else if(row==HOME_BACKUP){
-        ok=ok&&text(r,big,298,138,fg,"备份进度");
-        ok=ok&&text(r,small,298,214,dim,"整树复制 + 校验 · 只保存文件，不是即时存档");
-        ok=ok&&text(r,small,298,244,dim,"A 开始备份当前游戏");
-    }else if(row==HOME_RESTORE){
-        ok=ok&&text(r,big,298,138,restore_pending()?warn:fg,restore_pending()?"已排队还原":"还原进度");
-        ok=ok&&text(r,small,298,214,dim,"还原前会自动备份当前进度 · 下次启动生效");
-        ok=ok&&text(r,small,298,244,dim,"A 选择备份文件");
-    }else if(row==HOME_SAVE){
-        bool dirty=dirty_layout(draft);
-        ok=ok&&text(r,big,298,138,dirty?warn:accent,dirty?"有未保存修改":"已保存");
-        ok=ok&&text(r,small,298,214,dim,"仅写入当前游戏的按键 / 指针 / 死区曲线配置");
-        ok=ok&&text(r,small,298,244,dim,"A 保存");
-    }else if(row==HOME_RESUME){
-        ok=ok&&text(r,big,298,138,accent,"继续游戏");
-        if(dirty_layout(draft))ok=ok&&text(r,small,298,214,warn,"未保存修改将丢弃");
-        else ok=ok&&text(r,small,298,214,dim,"关闭菜单回到当前游戏");
-    }else if(row==HOME_EXIT){
-        ok=ok&&text(r,big,298,138,warn,"退出游戏");
-        ok=ok&&text(r,small,298,214,dim,"结束当前 Ruffle 进程，返回 EmulationStation");
-        ok=ok&&text(r,small,298,244,dim,"也可在游戏内按 Select + Start");
+        ok=ok&&paint_stick_axis(r,small,340,200,36,TR("左摇杆","LEFT"),raw_left.x,raw_left.y);
+        ok=ok&&paint_stick_axis(r,small,500,200,36,TR("右摇杆","RIGHT"),raw_right.x,raw_right.y);
+        char s[96];
+        snprintf(s,sizeof(s),"%s %d%%   %s %.2fx",TR("死区","Deadzone"),(int)(stick_deadzone*100+0.5f),TR("曲线","Curve"),stick_curve);
+        ok=ok&&ui_text_fit(r,small,272,304,336,UI_ACCENT2,s);
+        ok=ok&&ui_text_fit(r,small,272,330,336,UI_MUTED,d1);
+        ok=ok&&ui_text_fit(r,small,272,352,336,UI_MUTED,d2);
+    }else{
+        const char *btn=TR("打开","Open");SDL_Color bg=UI_ACCENT,fg=UI_ACCENT_INK;
+        bool danger=false,warn=false;
+        if(row==HOME_BACKUP){btn=TR("开始备份","Back up now");}
+        else if(row==HOME_RESTORE){btn=restore_pending()?TR("已排队","Queued"):TR("选择备份","Choose backup");warn=restore_pending();}
+        else if(row==HOME_LANG){btn=ui_en?"English":"中文";}
+        else if(row==HOME_SAVE){btn=dirty_layout(draft)?TR("保存修改","Save changes"):TR("已保存","Saved");warn=dirty_layout(draft);if(!dirty_layout(draft)){bg=UI_SURFACE3;fg=UI_TEXT2;}}
+        else if(row==HOME_RESUME){btn=TR("回到游戏","Resume");}
+        else if(row==HOME_EXIT){btn=TR("退出游戏","Quit game");bg=UI_DANGER_BG;fg=UI_DANGER;danger=true;}
+        if(warn){bg=UI_SURFACE3;fg=UI_WARN;}
+        int bw=tw(small,btn)+28;
+        ui_round_rect(r,272,158,bw,30,10,danger?UI_DANGER:(warn?UI_WARN:UI_ACCENT));
+        ui_round_rect(r,273,159,bw-2,28,9,bg);
+        ok=ok&&text(r,small,286,164,fg,btn);
+        ok=ok&&ui_text_fit(r,small,272,220,336,UI_MUTED,d1);
+        ok=ok&&ui_text_fit(r,small,272,244,336,UI_MUTED,d2);
+        if(row==HOME_RESTORE&&restore_pending())ok=ok&&ui_pill(r,small,272,288,24,TR("下次启动时应用","Applied next launch"),UI_SURFACE3,UI_WARN);
+        if(row==HOME_EXIT)ok=ok&&ui_text_fit(r,small,272,300,336 ,UI_MUTED,TR("也可在游戏内同时按住 Select + Start","Or hold Select + Start in game"));
     }
-    if(status&&*status&&strcmp(status,"设置仅用于这款游戏")&&strcmp(status,"当前生效的键位")){
-        SDL_Color st=(strstr(status,"未保存")||strstr(status,"失败")||strstr(status,"不可用"))?warn:dim;
-        ok=ok&&text(r,small,28,398,st,status);
+    ok=ok&&paint_status_line(r,small,status);
+    const char *keys[]={"A","B","FN"};const char *labs[]={TR("确定","Select"),TR("继续","Resume"),TR("关闭","Close")};
+    paint_footer(r,small,keys,labs,3);
+    if(ok)SDL_RenderPresent(r);
+    return ok;
+}
+static bool paint_bindings(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
+    bool ok=paint_topbar(r,f,small);
+    char sub[128];snprintf(sub,sizeof(sub),TR("24 个手柄控制 · 当前第 %d 项","24 controls · item %d"),row+1);
+    ok=ok&&paint_heading(r,f,small,TR("按键映射","Controls"),sub);
+    ui_panel(r,16,120,356,268,16,UI_SURFACE,UI_STROKE);
+    int visible=7,first=row>=visible?row-(visible-1):0;
+    for(int k=0;k<visible;k++){
+        int i=first+k;if(i>=NKEY)break;
+        int ry=126+k*36;
+        bool sel=i==row;
+        if(sel)ui_focus_panel(r,22,ry,344,32,10,true,false);
+        else if(k>0)ui_round_rect(r,38,ry-2,312,1,0,UI_SURFACE2);
+        ok=ok&&ui_text_fit(r,f,34,ry+3,116,sel?UI_TEXT:UI_TEXT2,ui_name(i));
+        char v[64];label(draft[i],v);
+        if(i<SELECT_ROW&&(turbo_draft&(1u<<i))){
+            const char *tag=(turbo_draft&(1u<<(i+SELECT_ROW)))?TR("点按","Latch"):TR("按住","Hold");
+            ok=ok&&text(r,small,150,ry+8,UI_ACCENT2,tag);
+        }
+#ifdef NGP_SESSION_MOUSE
+        if(pointer_owns_row(i,draft_src))ok=ok&&text(r,small,150,ry+8,UI_MUTED,TR("指针占用","Pointer"));
+#endif
+        char vv[64];ui_shorten(v,vv,sizeof(vv),ui_en?14:8);
+        ok=ok&&text(r,small,358-tw(small,vv)-8,ry+8,UI_ACCENT, vv);
     }
-    ok=ok&&text(r,small,28,444,dim,"A 选择   B 返回   FN 继续游戏");
-    if(row==HOME_BRIGHT||row==HOME_VOLUME)ok=ok&&text(r,small,612-tw(small,"左右调整"),444,dim,"左右调整");
-    else if(row==HOME_BIND||row==HOME_STICK||row==HOME_POINTER)ok=ok&&text(r,small,612-tw(small,"A 打开"),444,dim,"A 打开");
+    ui_panel(r,384,120,240,268,16,UI_SURFACE,UI_STROKE);
+    ok=ok&&text(r,small,400,134,UI_ACCENT2,TR("当前控制","SELECTED"));
+    ok=ok&&ui_text_fit(r,f,400,156,208,UI_TEXT,ui_name(row));
+    char cur[64];const char *lab=label(draft[row],cur);
+    char piece[64];ui_shorten(lab,piece,sizeof(piece),ui_en?14:7);
+    ok=ok&&ui_keycap(r,f,400,196,208,40,piece,false);
+    ok=ok&&text(r,small,400,250,UI_MUTED,TR("按 A 打开键盘/动作选择","A opens the key picker"));
+#ifdef NGP_SESSION_MOUSE
+    if(row<SELECT_ROW){
+        const char *tm=!(turbo_draft&(1u<<row))?TR("关闭","Off"):(turbo_draft&(1u<<(row+SELECT_ROW)))?TR("点按开关","Latch"):TR("按住","Hold");
+        ok=ok&&text(r,small,400,274,UI_MUTED,TR("连发模式","Turbo"));
+        ok=ok&&ui_text_fit(r,small,470,274,140,UI_ACCENT2,tm);
+    }
+    if(pointer_owns_row(row,draft_src))ok=ok&&ui_text_fit(r,small,400,300,204,UI_WARN,TR("此方向正控制鼠标指针","This group drives the pointer"));
+#endif
+    ok=ok&&ui_text_fit(r,small,400,324,204,UI_MUTED,TR("修改后回首页保存","Save from Home to keep changes"));
+    ok=ok&&paint_status_line(r,small,status);
+    const char *keys[]={"A","Y","X","B"};const char *labs[]={TR("编辑","Edit"),TR("连发","Turbo"),TR("默认","Defaults"),TR("返回","Back")};
+    paint_footer(r,small,keys,labs,4);
+    if(ok)SDL_RenderPresent(r);
+    return ok;
+}
+static bool paint_pointer(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
+    (void)draft;
+    bool ok=paint_topbar(r,f,small);
+    ok=ok&&paint_heading(r,f,small,TR("鼠标指针来源","Mouse Pointer"),TR("选择由哪个输入来移动屏幕上的箭头指针","Choose which input moves the arrow cursor"));
+    for(int i=0;i<4;i++){
+        int x=i%2?328:16,y=i<2?124:246;
+        bool sel=i==row;
+        ui_focus_panel(r,x,y,296,110,16,sel,false);
+        ui_round_rect(r,x+16,y+16,34,34,11,UI_SURFACE3);
+        SDL_SetRenderDrawColor(r,sel?UI_ACCENT.r:UI_MUTED.r,sel?UI_ACCENT.g:UI_MUTED.g,sel?UI_ACCENT.b:UI_MUTED.b,255);
+        icon(r,1,x+25,y+25,16);
+        ok=ok&&ui_text_fit(r,f,x+62,y+16,196,UI_TEXT,ui_source_name(i));
+        ok=ok&&ui_text_fit(r,small,x+16,y+62,260,sel?UI_TEXT2:UI_MUTED,ui_source_desc(i));
+        int rx=x+264,ry=y+25;
+        ui_disc(r,rx,ry,8,sel?UI_ACCENT:UI_STROKE);
+        ui_disc(r,rx,ry,6,sel?UI_SELECT:UI_SURFACE);
+        if(sel)ui_disc(r,rx,ry,4,UI_ACCENT);
+        if(i==mouse_src)ok=ok&&ui_pill(r,small,x+16,y+80,20,TR("当前生效","Active"),UI_SURFACE3,UI_ACCENT2);
+    }
+    ok=ok&&paint_status_line(r,small,status);
+    const char *keys[]={"A","B","FN"};const char *labs[]={TR("选择","Select"),TR("返回","Back"),TR("关闭","Close")};
+    paint_footer(r,small,keys,labs,3);
     if(ok)SDL_RenderPresent(r);
     return ok;
 }
 static bool paint_stick_test(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const char *status){
-    const SDL_Color fg={238,242,247,255},dim={142,153,166,255},accent={86,224,194,255},warn={240,164,93,255};
-    const SDL_Color card={20,26,34,255},pane={28,37,48,255},track={38,48,62,255};
-    bool ok=paint_header(r,f,small);
-    ok=ok&&text(r,f,32,66,fg,"摇杆与指针测试");
-    ui_round_rect(r,20,96,300,118,16,card);
-    int cs[2]={94,244};const char *names_side[2]={"左摇杆","右摇杆"};
-    for(int i=0;i<2;i++){
-        int cx=cs[i],cy=154,rad=34;
-        ok=ok&&text(r,small,cx-tw(small,names_side[i])/2,102,dim,names_side[i]);
-        int ax=i?raw_right.x:raw_left.x,ay=i?raw_right.y:raw_left.y;
-        char val[64];snprintf(val,sizeof(val),"%d / %d",ax,ay);
-        ok=ok&&text(r,small,cx-tw(small,val)/2,194,dim,val);
-        ui_disc(r,ui_px(cx),ui_px(cy),ui_px(rad),pane);
-        ui_disc(r,ui_px(cx),ui_px(cy),ui_px((int)(rad*stick_deadzone+0.5f)),track);
-        ui_disc(r,ui_px(cx),ui_px(cy),1,(SDL_Color){86,224,194,255});
-        float nx=clampf(ax/32768.0f,-1,1),ny=clampf(ay/32768.0f,-1,1);
-        int dx=cx+(int)(nx*rad*.78f),dy=cy+(int)(ny*rad*.78f);
-        ui_disc(r,ui_px(dx),ui_px(dy),ui_px(4),accent);
-    }
-    ui_round_rect(r,20,224,300,68,16,card);
-    ok=ok&&text(r,small,34,232,dim,"按键");
+    bool ok=paint_topbar(r,f,small);
+    ok=ok&&paint_heading(r,f,small,TR("手柄与摇杆测试","Stick & Controller Test"),TR("实时轴值、按键、死区曲线与点击靶心","Live axes, buttons, response curve and click target"));
+    ui_panel(r,16,116,292,132,16,UI_SURFACE,UI_STROKE);
+    ok=ok&&paint_stick_axis(r,small,92,186,34,TR("左摇杆","LEFT"),raw_left.x,raw_left.y);
+    ok=ok&&paint_stick_axis(r,small,232,186,34,TR("右摇杆","RIGHT"),raw_right.x,raw_right.y);
+    ui_panel(r,16,258,292,144,16,UI_SURFACE,UI_STROKE);
+    ok=ok&&text(r,small,30,266,UI_ACCENT2,TR("按键","BUTTONS"));
     for(int i=0;i<12;i++){
-        int col=i%6,row=i/6,x=34+col*45,y=248+row*20;
-        ok=ok&&text(r,small,x,y,test_pressed[slots[i]]?accent:fg,names[i]);
+        int col=i%4,rw=i/4;
+        int x=28+col*67,y=286+rw*30;
+        char nm[32];ui_shorten(ui_name(i),nm,sizeof(nm),ui_en?9:5);
+        bool down=test_pressed[slots[i]];
+        ui_focus_panel(r,x,y,62,26,8,down,false);
+        ok=ok&&ui_text_fit(r,small,x+4,y+5,54,down?UI_ACCENT:UI_TEXT2,nm);
     }
-    ui_round_rect(r,20,302,300,76,16,card);
-    char dz[32],cv[32];int dp=(int)(stick_deadzone*100+0.5f),cp=(int)(stick_curve*100+0.5f);
-    snprintf(dz,sizeof(dz),"%d%%",dp);snprintf(cv,sizeof(cv),"%.2fx",stick_curve);
-    ok=ok&&text(r,small,34,309,dim,"死区")&&text(r,small,296-tw(small,dz),309,accent,dz);
-    ui_slider(r,106,319,150,dp*2);
-    ok=ok&&text(r,small,34,335,dim,"曲线")&&text(r,small,296-tw(small,cv),335,accent,cv);
-    ui_slider(r,106,345,150,(cp-50)/2);
-    ui_round_rect(r,332,96,288,154,16,card);
-    ok=ok&&text(r,small,348,104,dim,"响应曲线");
-    int gx=362,gy=138,gw=228,gh=92;
-    ui_round_rect(r,gx,gy,gw,gh,10,pane);
+    ui_panel(r,316,116,308,168,16,UI_SURFACE,UI_STROKE);
+    ok=ok&&text(r,small,332,124,UI_ACCENT2,TR("响应曲线","RESPONSE"));
+    int dp=(int)(stick_deadzone*100+0.5f),cp=(int)(stick_curve*100+0.5f);
+    char dz[32],cv[32];snprintf(dz,sizeof(dz),"%d%%",dp);snprintf(cv,sizeof(cv),"%.2fx",stick_curve);
+    ok=ok&&text(r,small,332,148,UI_MUTED,TR("死区","Deadzone"));
+    ok=ok&&text(r,small,482-tw(small,dz),148,UI_ACCENT,dz);
+    ui_progress(r,332,176,140,6,dp*2,UI_ACCENT);
+    ok=ok&&text(r,small,332,198,UI_MUTED,TR("曲线","Curve"));
+    ok=ok&&text(r,small,482-tw(small,cv),198,UI_ACCENT,cv);
+    ui_progress(r,332,226,140,6,(cp-50)/2,UI_ACCENT);
+    (void)cv;
+    int gx=496,gy=148,gw=112,gh=112;
+    ui_panel(r,gx,gy,gw,gh,10,UI_SURFACE2,UI_STROKE);
     int lx=-1,ly=-1;
     for(int k=0;k<=36;k++){
         float x=k/36.0f,y=0;if(x>stick_deadzone)y=powf((x-stick_deadzone)/(1.0f-stick_deadzone),stick_curve);
-        int px=gx+4+(int)(x*(gw-8)),py=gy+gh-4-(int)(clampf(y,0,1)*(gh-8));
-        if(lx>=0){SDL_SetRenderDrawColor(r,86,224,194,255);SDL_RenderDrawLine(r,ui_px(lx),ui_px(ly),ui_px(px),ui_px(py));}
+        int px=gx+5+(int)(x*(gw-10)),py=gy+gh-5-(int)(clampf(y,0,1)*(gh-10));
+        if(lx>=0){SDL_SetRenderDrawColor(r,UI_ACCENT.r,UI_ACCENT.g,UI_ACCENT.b,255);SDL_RenderDrawLine(r,ui_px(lx),ui_px(ly),ui_px(px),ui_px(py));}
         lx=px;ly=py;
     }
-    ui_round_rect(r,332,260,288,118,16,card);
-    ok=ok&&text(r,small,348,268,dim,"点击测试");
-    int tx=530,ty=326,tr=27;
-    ui_disc(r,ui_px(tx),ui_px(ty),ui_px(tr),pane);
-    ui_disc(r,ui_px(tx),ui_px(ty),ui_px(tr-4),track);
-    char clicks[64];snprintf(clicks,sizeof(clicks),"点击命中 %u",click_count);
-    ok=ok&&text(r,small,348,330,dim,clicks);
+    ui_panel(r,316,294,308,108,16,UI_SURFACE,UI_STROKE);
+    ok=ok&&text(r,small,332,302,UI_ACCENT2,TR("点击测试","CLICK TEST"));
+    char clicks[64];snprintf(clicks,sizeof(clicks),TR("命中 %u 次","%u clicks"),click_count);
+    ok=ok&&text(r,f,332,334,UI_TEXT,clicks);
+    ok=ok&&ui_text_fit(r,small,332,370,176,UI_MUTED,TR("用左键点击右侧圆形靶心","Click the target with Mouse L"));
+    int tx=566,ty=348,tr=28;
+    ui_disc(r,tx,ty,tr,UI_SURFACE3);
+    ui_disc(r,tx,ty,tr-3,UI_SURFACE2);
     int px=(int)test_x,py=(int)test_y;
-    SDL_SetRenderDrawColor(r,255,181,92,255);
+    SDL_SetRenderDrawColor(r,UI_WARN.r,UI_WARN.g,UI_WARN.b,255);
     SDL_RenderDrawLine(r,ui_px(px-8),ui_px(py),ui_px(px+8),ui_px(py));
     SDL_RenderDrawLine(r,ui_px(px),ui_px(py-8),ui_px(px),ui_px(py+8));
-    if(status && *status && strcmp(status,"当前生效的键位") && strcmp(status,"设置仅用于这款游戏")){
-        SDL_Color st=(strstr(status,"未保存")||strstr(status,"失败")||strstr(status,"不可用"))?warn:dim;
-        ok=ok&&text(r,small,32,398,st,status);
-    }
-    ok=ok&&text(r,small,32,444,dim,"B 返回   摇杆移指针 · 左键点靶心 · 十字调死区/曲线");
+    ok=ok&&paint_status_line(r,small,status);
+    const char *keys[]={"B",TR("十字键","D-Pad")};const char *labs[]={TR("返回","Back"),TR("左右调死区/曲线","tune")};
+    paint_footer(r,small,keys,labs,2);
     if(ok)SDL_RenderPresent(r);
     return ok;
 }
+static bool paint_restore_pick(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const char *status){
+    bool ok=paint_topbar(r,f,small);
+    ok=ok&&paint_heading(r,f,small,TR("还原进度","Restore Saves"),TR("仅还原存档文件 · 不是即时存档","Save files only · not a save state"));
+    ui_panel(r,16,120,608,268,16,UI_SURFACE,UI_STROKE);
+    int visible=5,first=row>=visible?row-(visible-1):0;
+    if(snap_n<=0){
+        ok=ok&&text(r,f,40,190,UI_MUTED,TR("还没有进度备份","No backups yet"));
+    }
+    for(int k=0;k<visible;k++){
+        int i=first+k;if(i>=snap_n)break;
+        int ry=128+k*50;
+        bool sel=i==row;
+        if(sel)ui_focus_panel(r,24,ry,592,44,11,true,false);
+        else if(k>0)ui_round_rect(r,44,ry-3,552,1,0,UI_SURFACE2);
+        char num[32];snprintf(num,sizeof(num),TR("备份 %02d","Backup %02d"),i+1);
+        ok=ok&&ui_pill(r,small,38,ry+10,24,num,sel?UI_ACCENT:UI_SURFACE3,sel?UI_ACCENT_INK:UI_TEXT2);
+        char when[40];snprintf(when,sizeof(when),"%.19s",snap_when[i]);
+        if(strlen(when)>10&&when[10]=='T')when[10]=' ';
+        ok=ok&&ui_text_fit(r,f,146,ry+6,410,sel?UI_TEXT:UI_TEXT2,when);
+        if(sel)ok=ok&&text(r,small,604-tw(small,"A"),ry+12,UI_ACCENT,"A");
+    }
+    if(snap_n>visible)ok=ok&&text(r,small,590-tw(small,"1-5 / 8"),374,UI_MUTED,"");
+    ok=ok&&paint_status_line(r,small,status);
+    const char *keys[]={"A","B"};const char *labs[]={TR("选择备份","Choose"),TR("返回","Back")};
+    paint_footer(r,small,keys,labs,2);
+    if(ok)SDL_RenderPresent(r);
+    return ok;
+}
+static bool paint_confirm(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Page page,int row,int picked,const char *status){
+    (void)status;
+    draw_backdrop(r);
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+    ui_alpha=255;ink(r,2,4,8,184);
+    SDL_Rect scrim={0,0,ui_px(640),ui_px(480)};SDL_RenderFillRect(r,&scrim);
+    SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+    bool restore=page==RESTORE_CONFIRM;
+    int mx=76,my=70,mw=488,mh=340;
+    ui_panel(r,mx,my,mw,mh,20,UI_SURFACE,restore?UI_STROKE:UI_DANGER);
+    SDL_Color badge=restore?UI_WARN:UI_DANGER;
+    ui_round_rect(r,mx+24,my+22,40,40,12,restore?UI_SURFACE3:UI_DANGER_BG);
+    SDL_SetRenderDrawColor(r,badge.r,badge.g,badge.b,255);
+    icon(r,restore?4:7,mx+36,my+34,16);
+    bool ok=true;
+    ok=ok&&text(r,f,mx+78,my+22,UI_TEXT,restore?TR("还原进度？","Restore saves?"):TR("退出游戏？","Quit game?"));
+    ok=ok&&text(r,small,mx+78,my+50,badge,restore?TR("文件备份 · 非即时存档","FILE BACKUP · NOT A SAVE STATE"):TR("危险操作 · 需要确认","DESTRUCTIVE ACTION · CONFIRM"));
+    if(restore){
+        ok=ok&&ui_text_wrap(r,small,mx+24,my+82,mw-48,22,UI_TEXT2,TR("当前进度会先自动备份，所选备份将在下次启动游戏时生效。","Current saves are backed up first. The chosen backup applies on the next launch."),2);
+        ui_panel(r,mx+24,my+132,mw-48,48,10,UI_SURFACE2,UI_STROKE);
+        char when[40];snprintf(when,sizeof(when),"%.19s",picked>=0&&picked<snap_n?snap_when[picked]:"");
+        if(strlen(when)>10&&when[10]=='T')when[10]=' ';
+        char info[112];snprintf(info,sizeof(info),TR("备份 %02d  ·  %s","Backup %02d  ·  %s"),picked+1,when);
+        ok=ok&&ui_text_fit(r,small,mx+38,my+144,mw-72,UI_TEXT2,info);
+    }else{
+        ok=ok&&ui_text_wrap(r,small,mx+24,my+88,mw-48,22,UI_TEXT2,TR("当前游戏会关闭并返回 EmulationStation。","The game closes and returns to EmulationStation."),2);
+        ok=ok&&ui_text_wrap(r,small,mx+24,my+134,mw-48,22,UI_MUTED,TR("未保存的游戏进度可能丢失。","Unsaved game progress may be lost."),2);
+    }
+    int oy=restore?my+192:my+176;
+    for(int i=0;i<2;i++){
+        int y=oy+i*54;bool sel=i==row;bool danger=i==1;
+        if(sel)ui_focus_panel(r,mx+24,y,mw-48,44,11,true,danger);
+        else ui_panel(r,mx+24,y,mw-48,44,11,UI_SURFACE2,UI_STROKE);
+        const char *t0=restore?(i==0?TR("取消，返回备份列表","Cancel, back to backups"):TR("确认还原（下次启动生效）","Restore on next launch")):
+                                (i==0?TR("取消，继续游戏","Cancel, keep playing"):TR("退出游戏","Quit game"));
+        ok=ok&&ui_text_fit(r,f,mx+42,y+8,mw-104,sel?(danger?UI_DANGER:UI_TEXT):UI_TEXT2,t0);
+        if(sel)ok=ok&&text(r,small,mx+mw-48,y+13,danger?UI_DANGER:UI_ACCENT,"A");
+    }
+    ok=ok&&text(r,small,mx+24,my+mh-26,UI_MUTED,TR("A 确认    B 取消","A  Confirm    B  Cancel"));
+    if(ok)SDL_RenderPresent(r);
+    return ok;
+}
+#ifdef NGP_FREE_KEYS
 static bool paint(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Page page,int row,const int draft[NKEY],const char *status){
-    const SDL_Color fg={238,242,247,255},dim={142,153,166,255},accent={86,224,194,255},warn={240,164,93,255};
-    const SDL_Color card={20,26,34,255},selected={36,49,64,255},sep={31,40,52,255};
-    bool home=page==HOME;
     if(page==STICK_TEST)return paint_stick_test(r,f,small,status);
-    if(home)return paint_home_deck(r,f,small,row,draft,status);
-    bool ok=paint_header(r,f,small);
-    const char *page_name=home?NULL:page==POINTER_SOURCE?"鼠标指针":page==RESTORE_PICK?"进度备份":page==RESTORE_CONFIRM?"确认还原进度":NKEY>6?"按键映射":"动作交换";
-    if(page_name)ok=ok&&text(r,f,32,68,fg,page_name);
+    if(page==HOME)return paint_home_deck(r,f,small,row,draft,status);
+    if(page==BINDINGS)return paint_bindings(r,f,small,row,draft,status);
+    if(page==POINTER_SOURCE)return paint_pointer(r,f,small,row,draft,status);
+    if(page==RESTORE_PICK)return paint_restore_pick(r,f,small,row,status);
+    if(page==RESTORE_CONFIRM||page==EXIT_CONFIRM)return paint_confirm(r,f,small,page,row,ui_picked,status);
+    return paint_home_deck(r,f,small,0,draft,status);
+}
+#else
+static bool paint(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Page page,int row,const int draft[NKEY],const char *status){
+    (void)draft;(void)status;
+    bool ok=paint_topbar(r,f,small);
     const char *items[]={"按键映射","摇杆与指针测试","鼠标指针","屏幕亮度","音量","备份进度","还原进度","保存设置","继续游戏","退出游戏"};
-    int count=page==POINTER_SOURCE?4:page==RESTORE_PICK?snap_n:page==RESTORE_CONFIRM?2:home?HOME_ROWS:NKEY;
-    int visible=count< (home?10:9)?count:(home?10:9);
-    int card_y=home?58:104,pad=6,row_h=home?31:28,step=home?31:29;
-    ui_round_rect(r,20,card_y,600,visible*step+pad*2,18,card);
-    int first=!home && row>=9?row-8:0;
-    int top=card_y+pad;
-    for(int i=first;i<count && i<first+visible;i++){
-        int ri=i-first,ry=top+step*ri;
-        if(i==row)ui_round_rect(r,26,ry,588,row_h,10,selected);
-        if(ri<visible-1)ui_round_rect(r,44,ry+step-1,556,1,0,sep);
-        if(page==POINTER_SOURCE){
-            ok=ok&&text(r,f,44,ry+3,i==row?fg:fg,source_names[i]);
-            if(i==row)ok=ok&&text(r,f,590,ry+3,accent,"●");
-        }else if(page==RESTORE_PICK){
-            char number[32],when[32];snprintf(number,sizeof(number),"备份 %02d",i+1);snprintf(when,sizeof(when),"%.19s",snap_when[i]);
-            if(strlen(when)>10 && when[10]=='T')when[10]=' ';
-            ok=ok&&text(r,small,44,ry+7,i==row?accent:dim,number)&&text(r,small,128,ry+7,i==row?accent:fg,when);
-        }else if(page==RESTORE_CONFIRM){
-            ok=ok&&text(r,f,44,ry+3,i==row?fg:fg,i==0?"取消，返回备份列表":"确认并退出游戏（下次启动还原）");
-        }else if(home){
-            char value[64]="";bool has_slider=false;int pct=0;
-            if(i==HOME_BIND||i==HOME_STICK)snprintf(value,sizeof(value),"%s","›");
-            else if(i==HOME_POINTER)snprintf(value,sizeof(value),"%s",source_names[draft_src]);
-            else if(i==HOME_BRIGHT){if(brightness>=0){snprintf(value,sizeof(value),"%d%%",brightness*100/bright_max);has_slider=true;pct=brightness*100/bright_max;}else snprintf(value,sizeof(value),"%s","不可用");}
-            else if(i==HOME_VOLUME){if(volume>=0){snprintf(value,sizeof(value),"%d%%",volume);has_slider=true;pct=volume;}else snprintf(value,sizeof(value),"%s","不可用");}
-            else if(i==HOME_RESTORE && restore_pending())snprintf(value,sizeof(value),"%s","已排队");
-            else if(i==HOME_SAVE && dirty_layout(draft))snprintf(value,sizeof(value),"%s","有改动");
-            else if(i==HOME_RESUME && dirty_layout(draft))snprintf(value,sizeof(value),"%s","放弃改动");
-            else if(i==HOME_EXIT)snprintf(value,sizeof(value),"%s","回系统");
-            ok=ok&&text(r,f,44,ry+3,fg,items[i]);
-            if(has_slider)ui_slider(r,426,ry+12,96,pct);
-            if(*value)ok=ok&&text(r,small,590-tw(small,value),ry+8,(i==HOME_SAVE&&dirty_layout(draft))?warn:((i==HOME_BRIGHT||i==HOME_VOLUME)&&strstr(value,"不可用")?dim:dim),value);
-        }else{
-            char v[64];const char *value=label(VALUE(draft[i]),v);
-            ok=ok&&text(r,f,44,ry+2,fg,names[i]);
-#ifdef NGP_SESSION_MOUSE
-            if(i<SELECT_ROW && (turbo_draft&(1u<<i)))
-                ok=ok&&text(r,small,200,ry+6,accent,(turbo_draft&(1u<<(i+SELECT_ROW)))?"连发·点按":"连发·按住");
-            if(pointer_owns_row(i,draft_src))ok=ok&&text(r,small,200,ry+6,dim,"指针占用");
-#endif
-            ok=ok&&text(r,f,590-tw(f,value),ry+2,accent,value);
-        }
+    ok=ok&&paint_heading(r,f,small,page==HOME?TR("主菜单","Home"):TR("设置","Settings"),"");
+    ui_panel(r,16,120,608,268,16,UI_SURFACE,UI_STROKE);
+    for(int i=0;i<HOME_ROWS;i++){
+        int y=132+i*34;bool sel=i==row;
+        if(sel)ui_focus_panel(r,24,y,592,30,9,true,false);
+        ok=ok&&ui_text_fit(r,f,36,y+2,560,sel?UI_TEXT:UI_TEXT2,items[i<10?i:0]);
     }
-    if(status && *status && strcmp(status,"设置仅用于这款游戏") && strcmp(status,"当前生效的键位")){
-        SDL_Color st=(strstr(status,"未保存")||strstr(status,"失败")||strstr(status,"不可用"))?warn:dim;
-        ok=ok&&text(r,small,32,404,st,status);
-    }
-    ok=ok&&text(r,small,32,444,dim,"A 选择   B 返回   FN 继续游戏");
-    if(page==BINDINGS)ok=ok&&text(r,small,608-tw(small,"Y 连发   X 默认"),444,dim,"Y 连发   X 默认");
-    else if(page==RESTORE_PICK||page==RESTORE_CONFIRM)ok=ok&&text(r,small,608-tw(small,"非即时存档"),444,dim,"非即时存档");
+    const char *keys[]={"A","B"};const char *labs[]={TR("确定","Select"),TR("返回","Back")};
+    paint_footer(r,small,keys,labs,2);
     if(ok)SDL_RenderPresent(r);
     return ok;
 }
+#endif
 static int ui_focus;
+static int ui_picked;
 static bool show_page(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Page page,int row,const int draft[NKEY],const char *status,bool anim){
     (void)anim;ui_alpha=255;ui_dy=0;
 #ifdef NGP_FREE_KEYS
@@ -927,6 +1155,7 @@ static bool show_page(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Page page
     return paint(r,f,small,page,row,draft,status);
 #endif
 }
+
 /* A player-owned button that was held at menu entry may be released inside
  * the menu. Deliver that release on resume instead of leaving it stuck. */
 /* At most three actions per physical button, plus two axes. */
@@ -1007,6 +1236,8 @@ static void test_move_pointer(void){
 static bool guide_held;
 static int modal(SDL_Event *out,SDL_JoystickID joy){
     SDL_Window *w=SDL_GL_GetCurrentWindow();SDL_GLContext game=SDL_GL_GetCurrentContext();
+    const char *le=getenv("FLASH_UI_LANG");
+    if(le&&*le){ui_en=saved_ui_en=!strncmp(le,"en",2);}else{ui_en=saved_ui_en=false;}
     if(!w || !game || !read_base()){fprintf(stderr,"[quick-menu] no current game context/profile\n");return 0;}
     capture_thumbnail(w);
     int driver=-1;
@@ -1112,7 +1343,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
             Uint32 now=SDL_GetTicks();
             static Uint32 last_test_draw;
             if(now-last_test_draw>=30){
-                const char *st=dirty_layout(draft)?"有未保存修改 · 回首页保存才生效":"当前生效的键位";
+                const char *st=dirty_layout(draft)?TR("有未保存修改 · 回首页保存才生效","Unsaved changes · save from Home to apply"):TR("当前生效的键位","Active layout");
                 if(!show_page(r,font,small,STICK_TEST,0,draft,st,false))break;
                 last_test_draw=now;
             }
@@ -1153,7 +1384,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
             if(b==slots[0] || b==slots[1])arm_nav(&nav); /* no held repeat across a page transition */
 #endif
             const char *notice=NULL;
-            int rows=page==HOME?HOME_ROWS:page==POINTER_SOURCE?4:page==RESTORE_PICK?(snap_n>0?snap_n:1):page==RESTORE_CONFIRM?2:NKEY;
+            int rows=page==HOME?HOME_ROWS:page==POINTER_SOURCE?4:page==RESTORE_PICK?(snap_n>0?snap_n:1):(page==RESTORE_CONFIRM||page==EXIT_CONFIRM)?2:NKEY;
 #ifdef NGP_FREE_KEYS
 #ifdef NGP_SESSION_MOUSE
             if(page==POINTER_SOURCE && (b==slots[0] || b==slots[1])){
@@ -1182,18 +1413,22 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
             else if(page==HOME && row==HOME_BRIGHT && brightness>=0 &&
                     (b==SDL_CONTROLLER_BUTTON_DPAD_LEFT || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)){
                 int next=bright_set(brightness+(b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT?bright_step():-bright_step()));
-                if(next<0)notice="背光写入失败（video 组权限？）";
-                else{brightness=next;snprintf(action_notice,sizeof(action_notice),"屏幕亮度 %d / %d",brightness,bright_max);notice=action_notice;}
+                if(next<0)notice=TR("背光写入失败（video 组权限？）","Backlight write failed (video group?)");
+                else{brightness=next;snprintf(action_notice,sizeof(action_notice),TR("屏幕亮度 %d / %d","Brightness %d / %d"),brightness,bright_max);notice=action_notice;}
             }
             else if(page==HOME && row==HOME_VOLUME &&
                     (b==SDL_CONTROLLER_BUTTON_DPAD_LEFT || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)){
                 int cur=volume>=0?volume:volume_read();
-                if(cur<0)notice="音量不可用（amixer 未找到）";
+                if(cur<0)notice=TR("音量不可用（amixer 未找到）","Volume unavailable (amixer not found)");
                 else{
                     int next=volume_set(cur+(b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT?5:-5));
-                    if(next<0)notice="音量写入失败";
-                    else{volume=next;set_osd_volume(volume);snprintf(action_notice,sizeof(action_notice),"音量 %d%%",volume);notice=action_notice;}
+                    if(next<0)notice=TR("音量写入失败","Volume write failed");
+                    else{volume=next;set_osd_volume(volume);snprintf(action_notice,sizeof(action_notice),TR("音量 %d%%","Volume %d%%"),volume);notice=action_notice;}
                 }
+            }
+            else if(page==HOME && row==HOME_LANG &&
+                    (b==SDL_CONTROLLER_BUTTON_DPAD_LEFT || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)){
+                ui_en=!ui_en;snprintf(action_notice,sizeof(action_notice),TR("界面语言：中文","Language: English"));notice=action_notice;
             }
 #endif
 #ifdef NGP_FREE_KEYS
@@ -1205,7 +1440,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
 #ifdef NGP_SESSION_MOUSE
                 turbo_draft=0;draft_src=PTR_NONE;
 #endif
-                notice=stage_defaults(draft)?"已恢复默认 · 回首页保存才生效":"本局未载入全部默认动作，无法热恢复";
+                notice=stage_defaults(draft)?TR("已恢复默认 · 回首页保存才生效","Defaults restored · save from Home to apply"):TR("本局未载入全部默认动作，无法热恢复","Defaults unavailable in this session");
             }
             else if(page==BINDINGS && b==slots[1]){page=HOME;row=dirty_layout(draft)?HOME_SAVE:HOME_BIND;}
 #else
@@ -1215,6 +1450,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                 page=HOME;row=b==slots[0]?HOME_SAVE:HOME_BIND; /* keep draft; only explicit save commits */
             }
 #endif
+            else if(page==HOME && b==slots[1]){break;}
             else if(page==HOME && b==slots[0]){
                 if(row==HOME_BIND){page=BINDINGS;}
                 else if(row==HOME_STICK){
@@ -1227,29 +1463,30 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                 else if(row==HOME_BACKUP){
                     char *shot=thumbnail_file();
                     int rc=shot?saves_cmd_arg("backup",shot,action_notice,sizeof(action_notice)):saves_cmd("backup",action_notice,sizeof(action_notice));
-                    notice=(rc==0 && action_notice[0])?action_notice:"备份失败";
+                    notice=(rc==0 && action_notice[0])?action_notice:TR("备份失败","Backup failed");
                 }
                 else if(row==HOME_RESTORE){
-                    if(saves_list()!=0)notice="读取备份列表失败";
-                    else if(snap_n<=0)notice="还没有进度备份 · 先备份游戏进度";
+                    if(saves_list()!=0)notice=TR("读取备份列表失败","Could not read backup list");
+                    else if(snap_n<=0)notice=TR("还没有进度备份 · 先备份游戏进度","No backups yet · back up first");
                     else {row=0;page=RESTORE_PICK;}
                 }
                 else if(row==HOME_SAVE){
                     if(!dirty_layout(draft))break;
                     bool ok=save_layout(draft);fprintf(stderr,"[quick-menu] layout saved=%d\n",ok);
                     if(ok)break;
-                    notice="保存失败 · 未应用，可再试";
+                    notice=TR("保存失败 · 未应用，可再试","Save failed · changes not applied");
+                }
+                else if(row==HOME_LANG){
+                    ui_en=!ui_en;snprintf(action_notice,sizeof(action_notice),TR("界面语言：中文","Language: English"));notice=action_notice;
                 }
                 else if(row==HOME_BRIGHT){
-                    notice="左右调整屏幕亮度 · 即改即生效";
+                    notice=TR("左右调整屏幕亮度 · 即改即生效","Left / Right adjusts brightness live");
                 }
                 else if(row==HOME_VOLUME){
-                    notice="左右调整音量 · 即改即生效";
+                    notice=TR("左右调整音量 · 即改即生效","Left / Right adjusts volume live");
                 }
                 else if(row==HOME_EXIT){
-                    /* Same orderly exit as Select + Start: the player closes,
-                     * the display worker's ExecStopPost brings ES back. */
-                    SDL_zero(*out);out->type=SDL_QUIT;forward=1;break;
+                    page=EXIT_CONFIRM;row=0;
                 }
                 else break;
             }
@@ -1258,16 +1495,23 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
             else if((page==RESTORE_PICK || page==RESTORE_CONFIRM) && (b==slots[0] || b==slots[1])){
                 int result=restore_choice(&page,&row,&picked,b==slots[0]);
                 if(result>0){SDL_zero(*out);out->type=SDL_QUIT;forward=1;break;}
-                if(result<0)notice="写入还原请求失败 · 本局仍保留";
+                if(result<0)notice=ui_en?"Could not queue restore · current session untouched":"写入还原请求失败 · 本局仍保留";
+            }
+            else if(page==EXIT_CONFIRM && (b==slots[0] || b==slots[1])){
+                bool accept=b==slots[0];
+                if(!accept || row==0){page=HOME;row=HOME_EXIT;}
+                else {SDL_zero(*out);out->type=SDL_QUIT;forward=1;break;}
             }
 #endif
 #endif
             else continue;
             if(!notice)notice=(page==RESTORE_PICK || page==RESTORE_CONFIRM)?restore_help(page)
-                :dirty_layout(draft)?"有未保存修改 · 保存后生效":"当前生效的键位";
+                :page==EXIT_CONFIRM?TR("默认取消 · 防止误触退出","Cancel is default · prevents accidental exit")
+                :dirty_layout(draft)?TR("有未保存修改 · 保存后生效","Unsaved changes · save to apply"):TR("当前生效的键位","Active layout");
 #ifdef NGP_FREE_KEYS
             ui_focus=focus;
 #endif
+            ui_picked=picked;
             if(!show_page(r,font,small,page,row,draft,notice,page!=last_page))break;
             last_page=page;
         }
@@ -1282,12 +1526,14 @@ done:
 #ifdef NGP_FREE_KEYS
     if(small)TTF_CloseFont(small);
 #endif
+    /* TTF_CloseFont must run before TTF_Quit; closing a mixed font after
+     * TTF_Quit crashed the player when the menu resumed. */
+    if(ui_large && ui_large!=font)TTF_CloseFont(ui_large);
+    ui_large=NULL;
     if(font)TTF_CloseFont(font);
     if(ttf)TTF_Quit();
     clear_snapshot_texture(); /* SDL_DestroyRenderer also frees textures: don't keep dangling handles */
     if(menu_bg){SDL_DestroyTexture(menu_bg);menu_bg=NULL;}
-    if(ui_large && ui_large!=font)TTF_CloseFont(ui_large);
-    ui_large=NULL;
     if(r)SDL_DestroyRenderer(r);
     if(SDL_GL_MakeCurrent(w,game)<0){fprintf(stderr,"[quick-menu] restore GL failed: %s\n",SDL_GetError());out->type=SDL_QUIT;forward=1;}
     if(paused)SDL_PauseAudioDevice(audio,0);

@@ -21,6 +21,7 @@ static const Uint8 slots[]={SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,SDL_CONTROLLER_B
 enum {NKEY=sizeof(slots)/sizeof(slots[0]),NHOME=4};
 static const char *keys[NKEY]={"south","east","west","north","left_trigger","r1_vk","l2_vk","r2_vk","l3_vk","r3_vk" SYSTEM_ROWS("select_tap","start_tap") DIR_ROWS("pad_up_vk","pad_down_vk","pad_left_vk","pad_right_vk","stick_up_vk","stick_down_vk","stick_left_vk","stick_right_vk") RIGHT_ROWS("right_stick_up_vk","right_stick_down_vk","right_stick_left_vk","right_stick_right_vk")};
 static const char *names[NKEY]={"A","B","X","Y","L1","R1","L2","R2","L3","R3" SYSTEM_ROWS("Select","Start") DIR_ROWS("十字键 ↑","十字键 ↓","十字键 ←","十字键 →","左摇杆 ↑","左摇杆 ↓","左摇杆 ←","左摇杆 →") RIGHT_ROWS("右摇杆 ↑","右摇杆 ↓","右摇杆 ←","右摇杆 →")};
+static const char *names_en[NKEY]={"A","B","X","Y","L1","R1","L2","R2","L3","R3" SYSTEM_ROWS("Select","Start") DIR_ROWS("D-pad Up","D-pad Down","D-pad Left","D-pad Right","L-Stick Up","L-Stick Down","L-Stick Left","L-Stick Right") RIGHT_ROWS("R-Stick Up","R-Stick Down","R-Stick Left","R-Stick Right")};
 static const int standard_free[NKEY]={'J','K','U','I','O','L',0,0,0,0 SYSTEM_ROWS(NATIVE_SYSTEM,NATIVE_SYSTEM)};
 static int idx[NKEY]; /* actual Flash VKs, NOT a permutation */
 static const int pool[]={0,9,16,17,32,37,38,39,40,'B','C','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','T','U','V','X','Y','Z','0','1','2','3','4','5','6','7','8','9'};
@@ -74,6 +75,7 @@ static unsigned read_turbo(void){
    if(jjf_parse_comment(line,"#auto_mask=",16,&v) && v<=TURBO_LOW)latch=(unsigned)v;
    if(jjf_parse_comment(line,"#stick_deadzone=",10,&v) && v>=5 && v<=50){saved_deadzone=stick_deadzone=v/100.0f;}
    if(jjf_parse_comment(line,"#stick_curve=",10,&v) && v>=50 && v<=250){saved_curve=stick_curve=v/100.0f;}
+   if(jjf_parse_comment(line,"#ui_lang=",10,&v)){ui_en=saved_ui_en=v!=0;}
  }
  fclose(f);return mask|((mask&latch)<<SELECT_ROW);
 }

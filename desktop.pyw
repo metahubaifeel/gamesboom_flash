@@ -1,13 +1,40 @@
-"""Portable desktop frontend; only Ruffle handles gameplay input."""
+#!/usr/bin/env python3
+"""Gamesboom Flash desktop frontend (Windows / macOS / Linux).
+
+Pure Standard Library + Tk Canvas: one token-driven UI, no extra packages.
+Ruffle Desktop renders gameplay and owns input; this app only manages library,
+per-game controls/turbo, file backups and launch supervision.
+"""
+import argparse
+import hashlib
 import os
+from pathlib import Path
 import shutil
 import sys
 import threading
+import time
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
-from pathlib import Path
-from core import (BUTTONS, KEYS, game_dir, game_path, get_adapter, load_profile,
-                  play, profile, read_json, write_json)
+from tkinter import filedialog
+from tkinter import font as tkfont
+
+from core import (BUTTONS, KEYS, MODES, game_dir, game_path, get_adapter,
+                  load_profile, play, profile, read_json, write_json)
+from saves import backup, restore, snapshots
+import ui_kit as K
+
+APP_NAME='Gamesboom Flash'
+FONT_FAMILY=('Segoe UI' if sys.platform=='win32' else 'Helvetica Neue' if sys.platform=='darwin' else 'Noto Sans CJK SC')
+TURBO_BUTTONS=BUTTONS[:3]
+KEY_LABEL={'space':'Space','return':'Enter','up':'↑','down':'↓','left':'←','right':'→'}
+
+
+def key_label(k): return KEY_LABEL.get(k,k.upper())
+def mode_label(lang,m): return m if lang=='en' else {'off':'关闭','hold':'按住','toggle':'点按'}[m]
+def size_label(n):
+    if n<1024: return f'{n} B'
+    if n<1024*1024: return f'{n/1024:.1f} KB'
+    return f'{n/1024/1024:.1f} MB'
+def hx(c): return '#%02x%02x%02x'%tuple(c[:3])
 
 
 def find_ruffle():
@@ -31,108 +58,709 @@ def find_ruffle():
     return None
 
 
-def main():
-    target={'linux':'linux','win32':'windows','darwin':'macos'}.get(sys.platform)
-    if not target: raise SystemExit('No adapter for '+sys.platform)
-    bundled=list((Path(__file__).resolve().parent/'adapters').glob('*.json'))
-    if len(bundled)==1: target=bundled[0].stem
-    spec=get_adapter(target); settings=spec['state']/'desktop.json'; base_state=spec['state']
-    root=tk.Tk(); root.title('Gamesboom Flash'); root.geometry('720x480'); root.minsize(580,430)
-    cn=tk.BooleanVar(value=os.environ.get('LANG','').startswith('zh')); movie=[None]; active=[False]; closing=[False]; result=[]
-    stop=threading.Event(); status=tk.StringVar(); hint=tk.StringVar()
-    def tr(en,zh): return zh if cn.get() else en
-    def problem(ex): messagebox.showerror('Gamesboom Flash',str(ex),parent=root)
-    try:
-        if settings.is_file():
-            cfg=read_json(settings); cn.set(cfg.get('zh',cn.get()))
-            for k in ('library','player'):
-                if k in cfg: spec[k]=Path(cfg[k]).resolve()
-    except (ValueError,OSError,TypeError) as ex: problem(ex)
-    if not spec.get('player') or not Path(spec['player']).is_file():
-        found=find_ruffle()
-        if found: spec['player']=found
-    if not spec.get('library') or not Path(spec['library']).is_dir():
-        default=Path.home()/'Gamesboom Flash Games'
-        if default.is_dir(): spec['library']=default.resolve()
-    def persist(): write_json(settings,{'zh':cn.get(),'library':str(spec['library']),'player':str(spec['player'])})
-    def update_state():
-        import hashlib
-        key=hashlib.sha256(os.fsencode(os.path.normcase(str(spec['library'])))).hexdigest()
-        spec['state']=base_state/'libraries'/key
-    update_state()
-    frame=ttk.Frame(root,padding=20);frame.pack(fill='both',expand=True)
-    ttk.Label(frame,text='GAMESBOOM  /  FLASH',font=('TkDefaultFont',19,'bold')).pack(anchor='w')
-    ttk.Label(frame,textvariable=hint,wraplength=590).pack(anchor='w',pady=8)
-    bar=ttk.Frame(frame);bar.pack(fill='x'); buttons=[]
-    def add(fn,en,zh):
-        b=ttk.Button(bar,command=fn);b.pack(side='left',padx=(0,5));buttons.append((b,en,zh))
-    titles=tk.Listbox(frame,exportselection=False,height=8);titles.pack(fill='both',expand=True,pady=8)
-    def refresh():
-        titles.delete(0,'end'); movie[0]=None; lib=spec['library']
-        if lib.is_dir():
-            for p in sorted(lib.rglob('*')):
-                if p.suffix.lower()=='.swf' and p.is_file(): titles.insert('end',p.relative_to(lib).as_posix())
-        if titles.size(): titles.selection_set(0)
-        labels();status.set(str(lib))
-    def library():
-        d=filedialog.askdirectory(parent=root,title=tr('Select your SWF library','选择自己的 SWF 游戏库'))
-        if d: spec['library']=Path(d).resolve();update_state();persist();refresh()
-    def player():
-        d=filedialog.askopenfilename(parent=root,title=tr('Select trusted Ruffle executable','选择可信的 Ruffle 可执行文件'))
+class DesktopUI:
+    def __init__(self,root,demo=False,spec_override=None):
+        self.root=root; self.demo=demo
+        root.title(APP_NAME); root.configure(bg=hx(K.BG))
+        if not demo:
+            root.geometry('1000x720'); root.minsize(760,560)
+        self.canvas=tk.Canvas(root,bg=hx(K.BG),highlightthickness=0)
+        self.canvas.pack(fill='both',expand=True)
+        self.s=1.0; self.ox=0; self.oy=0
+        self.hits=[]; self.images={}; self.fonts={}
+        self.lang='zh'; self.page='home'; self.idx=0
+        self.message=''; self.tone='muted'
+        self.library=[]; self.row=0; self.rel=None; self.profile=None
+        self.picks=[]; self.chosen=None; self.dialog_kind='exit'
+        self.error_text=''; self.loading_pct=35
+        self.active=False; self.stop_event=threading.Event(); self.closing=False
+        self.result=[]
+        self.player=None; self.library_dir=None; self.settings=None; self.base_state=None
+        self.spec=spec_override
+        if not demo: self._load_spec()
+        self.canvas.bind('<Configure>',lambda e:self.render())
+        self.canvas.bind('<Button-1>',self._click)
+        root.bind('<Up>',lambda e:self._key('up'))
+        root.bind('<Down>',lambda e:self._key('down'))
+        root.bind('<Left>',lambda e:self._key('left'))
+        root.bind('<Right>',lambda e:self._key('right'))
+        root.bind('<Return>',lambda e:self._key('ok'))
+        root.bind('<space>',lambda e:self._key('ok'))
+        root.bind('<Escape>',lambda e:self._key('back'))
+        root.bind('<BackSpace>',lambda e:self._key('back'))
+        root.protocol('WM_DELETE_WINDOW',self._close_window)
+        self.reload_library()
+
+    # ---------- setup / persistence ----------
+    def _load_spec(self):
+        target={'linux':'linux','win32':'windows','darwin':'macos'}.get(sys.platform)
+        if not target: raise SystemExit('No adapter for '+sys.platform)
+        bundled=list((Path(__file__).resolve().parent/'adapters').glob('*.json'))
+        if len(bundled)==1: target=bundled[0].stem
+        spec=get_adapter(target); self.spec=spec
+        self.settings=spec['state']/'desktop.json'; self.base_state=spec['state']
+        self.lang='zh' if os.environ.get('LANG','').startswith('zh') else 'en'
+        try:
+            if self.settings.is_file():
+                cfg=read_json(self.settings)
+                if 'zh' in cfg: self.lang='zh' if cfg['zh'] else 'en'
+                for k in ('library','player'):
+                    if k in cfg: spec[k]=Path(cfg[k]).resolve()
+        except (ValueError,OSError,TypeError) as ex: self.message=str(ex); self.tone='danger'
+        self.player=spec.get('player')
+        if not self.player or not Path(self.player).is_file():
+            found=find_ruffle()
+            if found: spec['player']=found; self.player=found
+        self.library_dir=spec.get('library')
+        if not self.library_dir or not Path(self.library_dir).is_dir():
+            default=Path.home()/'Gamesboom Flash Games'
+            if default.is_dir(): spec['library']=default.resolve(); self.library_dir=default.resolve()
+        self._update_state()
+
+    def _update_state(self):
+        if self.demo or not self.spec: return
+        key=hashlib.sha256(os.fsencode(os.path.normcase(str(self.library_dir)))).hexdigest()
+        self.spec['state']=self.base_state/'libraries'/key
+        self._refresh_library()
+
+    def persist(self):
+        if self.demo or not self.settings: return
+        try: write_json(self.settings,{'zh':self.lang=='zh','library':str(self.library_dir or ''),'player':str(self.player or '')})
+        except OSError: pass
+
+    def t(self,zh,en): return zh if self.lang=='zh' else en
+
+    def _refresh_library(self):
+        root=Path(self.library_dir) if self.library_dir else None
+        if root and root.is_dir():
+            self.library=sorted((p.relative_to(root) for p in root.rglob('*') if p.is_file() and p.suffix.lower()=='.swf'),key=str)
+        else: self.library=[]
+        self.row=min(self.row,max(0,len(self.library)-1))
+
+    def reload_library(self):
+        self._refresh_library()
+        if self.rel in self.library: self.row=self.library.index(self.rel)
+        else: self.rel=None
+
+    def _choose_library(self):
+        d=filedialog.askdirectory(parent=self.root,title=self.t('选择自己的 SWF 游戏库','Select your SWF game library'))
+        if d:
+            self.library_dir=Path(d).resolve(); self.spec['library']=self.library_dir
+            self.rel=None; self._update_state(); self.persist()
+            self.message=self.t('已选择游戏库','Library selected'); self.tone='accent'
+
+    def _choose_player(self):
+        d=filedialog.askopenfilename(parent=self.root,title=self.t('选择可信的 Ruffle 可执行文件','Select trusted Ruffle executable'))
         if d:
             path=Path(d).resolve()
             if sys.platform=='darwin' and path.suffix.lower()=='.app': path=path/'Contents/MacOS/ruffle'
-            spec['player']=path;persist();status.set(str(path))
-    def selected():
-        sel=titles.curselection()
-        if not sel: raise ValueError(tr('Choose a library and select a game first.','先选择游戏库，再选游戏。'))
-        return game_path(spec['library'],titles.get(sel[0]))
-    def edit():
-        try: m=selected(); folder=game_dir(spec,m); data=load_profile(folder)
-        except (ValueError,OSError) as ex: return problem(ex)
-        w=tk.Toplevel(root);w.title(m.name);w.transient(root);w.grab_set(); values={}
-        for i,k in enumerate(BUTTONS):
-            ttk.Label(w,text=k).grid(row=i,column=0,padx=15,pady=4,sticky='w')
-            values[k]=tk.StringVar(value=data['bindings'][k]);ttk.Combobox(w,textvariable=values[k],values=list(KEYS),state='readonly').grid(row=i,column=1,padx=12)
-        def save():
-            data['bindings']={k:v.get() for k,v in values.items()};write_json(folder/'profile.json',profile(data));w.destroy()
-        ttk.Button(w,text=tr('Save game settings','保存本游戏设置'),command=save).grid(row=len(BUTTONS),columnspan=2,pady=9)
-    def launch():
-        if active[0]: return
-        try: m=selected(); p=load_profile(game_dir(spec,m)); rel=m.relative_to(spec['library'])
-        except (ValueError,OSError) as ex: return problem(ex)
-        lines='   ·   '.join(k+' → '+p['bindings'][k] for k in BUTTONS)
-        if not messagebox.askokcancel(m.name,lines+'\n\n'+tr('Mouse: use the system pointer. Exit: close the player window.','鼠标使用系统指针；退出请关闭播放器窗口。'),parent=root): return
-        active[0]=True;stop.clear();result.clear();labels();status.set(m.name)
-        def work():
-            try: play(spec,rel,stop.is_set)
-            except Exception as ex: result.append(str(ex))
-        thread=threading.Thread(target=work);thread.start()
-        def poll():
-            if thread.is_alive(): root.after(100,poll);return
-            active[0]=False;labels();status.set(tr('Returned from player','已返回启动器'))
-            if result: problem(result[0])
-            if closing[0]: root.destroy()
-        poll()
-    def request_stop():
-        if active[0] and messagebox.askyesno('Gamesboom Flash',tr('Stop the player? Unsaved progress may be lost.','停止播放器？游戏尚未保存的进度可能丢失。'),parent=root): stop.set();return True
-        return False
-    def close():
-        if not active[0]: root.destroy()
-        elif request_stop(): closing[0]=True
-    def language(): cn.set(not cn.get());persist();labels()
-    add(library,'Library…','选游戏库');add(player,'Player…','选播放器');add(edit,'Controls','按键');add(language,'中文 / EN','中文 / EN')
-    playbtn=ttk.Button(frame,command=launch);playbtn.pack(fill='x');stopbtn=ttk.Button(frame,command=request_stop);stopbtn.pack(fill='x',pady=3)
-    ttk.Label(frame,textvariable=status,wraplength=620).pack(anchor='w')
-    def labels():
-        if not Path(spec['library']).is_dir():
-            hint.set(tr('1) Install Python 3 + Ruffle Desktop  2) Choose your SWF folder  3) Double-click a game','① 选游戏库 ② 确认 Ruffle 播放器（自动检测）③ 双击游戏开始'))
-        elif not Path(spec['player']).is_file():
-            hint.set(tr('Choose Ruffle Desktop executable (ruffle.exe / Ruffle.app / ruffle). No games included.','已找到游戏库；请点“选播放器”选择 Ruffle Desktop 可执行文件。'))
-        else:
-            hint.set(tr('Ready: select a game and click Play. Mouse uses the system pointer; close the player window to exit.','已就绪：选游戏点“开始游戏”。鼠标使用系统指针，关闭播放器窗口退出。'))
-        for b,en,zh in buttons: b.configure(text=tr(en,zh),state='disabled' if active[0] else 'normal')
-        playbtn.configure(text=tr('Play','开始游戏'),state='disabled' if active[0] else 'normal');stopbtn.configure(text=tr('Stop unresponsive player','停止无响应的播放器'),state='normal' if active[0] else 'disabled')
-    titles.bind('<Double-Button-1>',lambda _:launch());titles.bind('<Return>',lambda _:launch());root.protocol('WM_DELETE_WINDOW',close);refresh();status.set(str(spec['library']) if Path(spec['library']).is_dir() else tr('Choose library','请选择游戏库'));root.mainloop()
+            self.player=path; self.spec['player']=path; self.persist()
+            self.message=self.t('已选择 Ruffle 播放器','Ruffle player selected'); self.tone='accent'
 
-if __name__=='__main__': main()
+    def _load_game(self,rel):
+        self.rel=rel
+        self.profile=load_profile(game_dir(self.spec,game_path(Path(self.library_dir),rel)))
+
+    def _save_profile(self):
+        write_json(game_dir(self.spec,game_path(Path(self.library_dir),self.rel))/'profile.json',profile(self.profile))
+
+    def _start_play(self):
+        if self.active: return
+        try:
+            self._load_game(self.rel)
+            rel=self.rel
+        except (ValueError,OSError) as ex:
+            self.error_text=str(ex); self.prev_page=self.page; self.page='error'; return
+        self.active=True; self.stop_event.clear(); self.result=[]
+        self.message=self.t('正在启动游戏…','Launching game…'); self.tone='muted'; self.loading_pct=28
+        self.page='loading'; self.render(); self.root.update_idletasks()
+        def work():
+            try: play(self.spec,rel,self.stop_event.is_set)
+            except Exception as ex: self.result.append(str(ex))
+        t=threading.Thread(target=work,daemon=True); t.start()
+        self._poll_thread(t)
+
+    def _poll_thread(self,t):
+        if t.is_alive():
+            self.loading_pct=min(92,self.loading_pct+7)
+            if self.page=='loading': self.render()
+            self.root.after(120,lambda:self._poll_thread(t)); return
+        self.active=False
+        if self.result:
+            self.error_text=self.result[0]; self.prev_page='game'; self.page='error'; self.message=''; self.tone='muted'
+        else:
+            self.page='game'; self.idx=0; self.message=self.t('已返回启动器','Returned from player'); self.tone='accent'
+        if self.closing:
+            self.root.destroy(); return
+        self.render()
+
+    # ---------- input ----------
+    def _key(self,action):
+        if self.page in ('confirm','gate','error'):
+            self._move(action); return
+        self._move(action)
+
+    def _move(self,action):
+        p=self.page
+        if p=='home':
+            if action=='up': self.idx=(self.idx-2)%4
+            elif action=='down': self.idx=(self.idx+2)%4
+            elif action=='left': self.idx=(self.idx+3)%4
+            elif action=='right': self.idx=(self.idx+1)%4
+            elif action=='ok':
+                if self.idx==0: self.page='library'; self.idx=self.row; self.message=''
+                elif self.idx==1: self._choose_player()
+                elif self.idx==2: self._toggle_lang()
+                elif self.idx==3: self._open_exit()
+            elif action=='back': self._open_exit()
+        elif p=='library':
+            if action=='up': self.idx=max(0,self.idx-1); self.row=self.idx
+            elif action=='down': self.idx=min(max(0,len(self.library)-1),self.idx+1); self.row=self.idx
+            elif action=='ok' and self.library: self._open_game()
+            elif action=='back': self.page='home'; self.idx=0; self.message=''
+        elif p=='game':
+            if action=='up': self.idx=max(0,self.idx-1)
+            elif action=='down': self.idx=min(4,self.idx+1)
+            elif action=='back': self.page='library'; self.idx=self.row
+            elif action=='ok': self._game_action()
+        elif p=='controls':
+            if action=='back': self.page='game'; self.idx=1
+            elif action in ('left','right','ok'):
+                turbo=self.idx>=len(BUTTONS); name=BUTTONS[self.idx-len(BUTTONS) if turbo else self.idx]
+                sub=self.profile['turbo' if turbo else 'bindings']; opts=MODES if turbo else list(KEYS)
+                sub[name]=opts[(opts.index(sub[name])+(1 if action=='right' else -1))%len(opts)]
+                self._save_profile(); self.message=self.t('已自动保存','Saved automatically'); self.tone='accent'
+        elif p=='backups':
+            if action=='back': self.page='game'; self.idx=3; self.message=''
+            elif action=='up' and self.picks: self.idx=max(0,self.idx-1)
+            elif action=='down' and self.picks: self.idx=min(len(self.picks)-1,self.idx+1)
+            elif action=='ok' and self.picks:
+                self.chosen=self.picks[self.idx]; self.idx=0; self.dialog_kind='restore'
+                n=self.picks.index(self.chosen)+1; when=time.strftime('%Y-%m-%d  %H:%M',time.localtime(self.chosen.stat().st_mtime))
+                self.confirm_label=self.t(f'备份 {n:02d}  ·  {when}',f'Backup {n:02d}  ·  {when}')
+                self.page='confirm'; self.message=self.t('默认取消，防止误操作','Cancel is default'); self.tone='muted'
+        elif p=='confirm':
+            if action=='up': self.idx=0
+            elif action=='down': self.idx=1
+            elif action=='back' or (action=='ok' and self.idx==0):
+                if self.dialog_kind=='restore': self.page='backups'; self.idx=0
+                elif self.dialog_kind=='gate': self.page='game'; self.idx=0
+                elif self.dialog_kind=='exit': self.page='home'; self.idx=3; self.message=''
+                self.message=''; self.tone='muted'
+            elif action=='ok' and self.idx==1: self._confirm_action()
+        elif p=='gate':
+            if action=='up': self.idx=0
+            elif action=='down': self.idx=1
+            elif action=='back': self.page='game'; self.idx=0
+            elif action=='ok':
+                if self.idx==0: self.page='game'; self.idx=0
+                else: self._start_play()
+        elif p=='error':
+            if action in ('ok','back'):
+                self.page=getattr(self,'prev_page','game'); self.idx=0; self.message=''; self.tone='muted'
+        self.render()
+
+    def _click(self,ev):
+        if not self.s: return
+        x=(ev.x-self.ox)/self.s; y=(ev.y-self.oy)/self.s
+        for hx0,hy0,w,h,cb in reversed(self.hits):
+            if hx0<=x<=hx0+w and hy0<=y<=hy0+h:
+                cb(); return
+
+    def _close_window(self):
+        self._open_exit()
+
+    def _open_exit(self):
+        self.dialog_kind='exit'; self.idx=0; self.page='confirm'; self.message=''; self.tone='muted'; self.render()
+
+    def _toggle_lang(self):
+        self.lang='en' if self.lang=='zh' else 'zh'; self.persist(); self.message=''; self.render()
+
+    def _open_game(self):
+        if not self.library: return
+        try:
+            self._load_game(self.library[self.idx]); self.row=self.idx; self.page='game'; self.idx=0; self.message=''
+        except (OSError,ValueError) as ex:
+            self.error_text=str(ex); self.prev_page='library'; self.page='error'
+        self.render()
+
+    def _game_action(self):
+        i=self.idx
+        if i==0:
+            if not self.player or not Path(self.player).is_file():
+                self.error_text=self.t('未找到 Ruffle Desktop。请回到首页选择播放器可执行文件。','Ruffle Desktop not found. Choose the player executable from Home.')
+                self.prev_page='game'; self.page='error'; self.render(); return
+            self.dialog_kind='gate'; self.idx=0; self.page='gate'; self.render(); return
+        if i==1: self.page='controls'; self.idx=0; self.message=''; self.tone='muted'
+        elif i==2:
+            try:
+                backup(game_dir(self.spec,game_path(Path(self.library_dir),self.rel)))
+                self.message=self.t('备份已校验','Backup verified'); self.tone='accent'
+            except (ValueError,OSError) as ex: self.error_text=str(ex); self.prev_page='game'; self.page='error'
+        elif i==3:
+            self.picks=snapshots(game_dir(self.spec,game_path(Path(self.library_dir),self.rel)))
+            self.page='backups'; self.idx=0; self.message=self.t('选择要还原的备份','Choose a backup'); self.tone='muted'
+        else: self.page='library'; self.idx=self.row
+        self.render()
+
+    def _confirm_action(self):
+        if self.dialog_kind=='exit':
+            if self.active:
+                self.closing=True; self.stop_event.set()
+            else:
+                self.root.destroy()
+        elif self.dialog_kind=='restore':
+            try:
+                restore(game_dir(self.spec,game_path(Path(self.library_dir),self.rel)),self.chosen)
+                self.page='game'; self.idx=3; self.message=self.t('已还原进度','Saves restored'); self.tone='accent'
+            except (ValueError,OSError) as ex:
+                self.error_text=str(ex); self.prev_page='backups'; self.page='error'; self.message=''; self.tone='muted'
+        self.render()
+
+    # ---------- drawing helpers ----------
+    def _T(self,x,y,text,size=14,color=None,bold=False,anchor='nw',maxw=None):
+        text=str(text)
+        key=(int(round(size)),bold)
+        if key not in self.fonts:
+            self.fonts[key]=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(size*self.s))),weight='bold' if bold else 'normal')
+        f=self.fonts[key]
+        if maxw is not None:
+            while text and f.measure(text)>maxw*self.s:
+                text=text[:-2]+'…' if len(text)>2 else '…'
+        px,py=self._P(x,y)
+        self.canvas.create_text(px,py,text=text,anchor=anchor,font=f,fill=hx(color or K.TEXT))
+
+    def _P(self,x,y): return self.ox+x*self.s,self.oy+y*self.s
+
+    def _R(self,x,y,w,h,r,fill,stroke=None,sw=1):
+        r=max(0,min(r,w/2,h/2)); pts=[]
+        import math
+        corners=[(x+w-r,y+r,-90),(x+w-r,y+h-r,0),(x+r,y+h-r,90),(x+r,y+r,180)]
+        for cx,cy,start in corners:
+            for k in range(4):
+                a=math.radians(start+k*90/3); pts.extend(self._P(cx+r*math.cos(a),cy+r*math.sin(a)))
+        if len(pts)>=6:
+            kw={'fill':hx(fill) if fill else '','outline':hx(stroke) if stroke else '','width':max(1,int(round(sw*self.s))),'joinstyle':'round'}
+            self.canvas.create_polygon(pts,**kw)
+
+    def _hit(self,x,y,w,h,cb): self.hits.append((x,y,w,h,cb))
+
+    def _panel(self,x,y,w,h,fill=K.SURFACE,stroke=K.STROKE,r=K.R_CARD):
+        self._R(x,y,w,h,r,fill,stroke)
+
+    def _icon(self,name,x,y,size,alpha=1.0):
+        p=K.ICON_DIR/(name+'.png')
+        if not p.is_file(): return
+        key=(name,size)
+        if key not in self.images:
+            try:
+                img=tk.PhotoImage(file=str(p)); sub=max(1,int(round(618/size))); self.images[key]=img.subsample(sub)
+            except Exception: return
+        px,py=self._P(x,y); self.canvas.create_image(px,py,image=self.images[key],anchor='nw')
+
+    def _pill(self,x,y,text,size=11,bg=K.SURFACE3,fg=K.TEXT2,pad=8,bold=True):
+        w=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(size*self.s))),weight='bold' if bold else 'normal').measure(str(text))/self.s+pad*2
+        self._R(x,y,w,size+10,(size+10)/2,bg); self._T(x+pad,y+size+1,text,size,fg,bold); return w
+
+    def _keycap(self,x,y,w,h,label,active=False,size=14):
+        self._R(x,y,w,h,7,K.ACCENT if active else K.SURFACE3,K.ACCENT if active else K.STROKE,1)
+        f=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(size*self.s))),weight='bold'); tw=f.measure(str(label))/self.s
+        self._T(x+(w-tw)/2,y+(h-size)/2-1,label,size,K.ACCENT_INK if active else K.TEXT,True)
+
+    def _button(self,x,y,w,h,label,variant='secondary',focused=False,cb=None):
+        if variant=='primary': fill,stroke,fg=K.ACCENT,K.ACCENT,K.ACCENT_INK
+        elif variant=='danger': fill,stroke,fg=K.DANGER_BG,K.DANGER if focused else (94,48,58),K.DANGER
+        elif variant=='warn': fill,stroke,fg=(54,42,24),K.WARN if focused else (92,72,38),K.WARN
+        else: fill,stroke,fg=(K.SELECT if focused else K.SURFACE2),(K.ACCENT if focused else K.STROKE),(K.TEXT if focused else K.TEXT2)
+        self._R(x,y,w,h,11,fill,stroke,1)
+        self._T(x+w/2,y+h/2,label,14,fg,True,anchor='center')
+        if cb: self._hit(x,y,w,h,cb)
+
+    def _footer(self,hints):
+        self.canvas.create_line(*self._P(0,434),*self._P(640,434),fill=hx(K.STROKE))
+        x=20
+        for key,label in hints:
+            if not label: continue
+            if key:
+                self._T(x,443,key,11,K.ACCENT,True); x+=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(11*self.s))),weight='bold').measure(key)/self.s+5
+            self._T(x,443,label,14,K.TEXT2); x+=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(14*self.s)))).measure(label)/self.s+16
+
+    def _header(self,game=None):
+        self._R(20,14,26,26,8,K.ACCENT)
+        self._T(33,27,'G',23,K.ACCENT_INK,True,anchor='center')
+        self._T(54,13,'Gamesboom',23,K.TEXT,True)
+        gw=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(23*self.s))),weight='bold').measure('Gamesboom')/self.s
+        self._T(54+gw+6,13,'Flash',23,K.ACCENT,True)
+        if game:
+            label=str(game); maxw=210
+            f=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(14*self.s))))
+            while f.measure(label)/self.s>maxw and len(label)>3: label=label[:-2]+'…'
+            w=f.measure(label)/self.s+20
+            self._R(620-w,14,w,28,14,K.SURFACE,K.STROKE)
+            self._T(620-w+10,21,label,14,K.TEXT2)
+        self.canvas.create_line(*self._P(0,55),*self._P(640,55),fill=hx(K.STROKE))
+
+    def _heading(self,title,sub=None):
+        self._T(20,68,title,23,K.TEXT,True)
+        if sub: self._T(20,98,sub,14,K.MUTED,maxw=600)
+
+    def _status(self):
+        if not self.message: return
+        col={'warn':K.WARN,'danger':K.DANGER,'accent':K.ACCENT,'muted':K.TEXT2}.get(self.tone,K.TEXT2)
+        self.canvas.create_oval(*self._P(21,414),*self._P(27,420),fill=hx(col),outline='')
+        self._T(34,406,self.message,14,col,maxw=586)
+
+    def _fail(self,text):
+        self.error_text=text
+
+    # ---------- pages ----------
+    def render(self):
+        if not self.canvas.winfo_exists(): return
+        w=max(1,self.canvas.winfo_width()); h=max(1,self.canvas.winfo_height())
+        self.s=min(w/640.0,h/480.0); self.ox=(w-640*self.s)/2; self.oy=(h-480*self.s)/2
+        self.hits=[]; self.canvas.delete('all')
+        self.canvas.configure(bg=hx(K.BG))
+        self.canvas.create_rectangle(0,0,w,h,fill=hx(K.BG),outline='')
+        if self.page=='home': self.draw_home()
+        elif self.page=='library': self.draw_library()
+        elif self.page=='game': self.draw_game()
+        elif self.page=='controls': self.draw_controls()
+        elif self.page=='backups': self.draw_backups()
+        elif self.page=='confirm': self.draw_dialog()
+        elif self.page=='gate': self.draw_gate()
+        elif self.page=='loading': self.draw_loading()
+        elif self.page=='error': self.draw_error()
+        else: self.draw_home()
+
+    def draw_home(self):
+        lang=self.lang
+        self._header()
+        self._heading(self.t('主菜单','Home'),self.t('桌面版 · 选择本地 SWF 游戏库，Ruffle 负责渲染','Desktop · choose a local SWF library; Ruffle renders gameplay'))
+        rows=[
+            (self.t('游戏库','Game Library'),self.t(f'{len(self.library)} 个游戏 · 点击打开','{len(self.library)} games · click to open') if self.library_dir else self.t('尚未选择文件夹','No folder selected'),'folder',self._open_library),
+            (self.t('Ruffle 播放器','Ruffle Player'),str(self.player) if self.player else self.t('未找到，点击选择可执行文件','Not found · click to choose'),'gamepad',self._choose_player),
+            (self.t('语言 / Language','Language / 语言'),self.t('中文','English'),'language',self._toggle_lang),
+            (self.t('退出','Quit'),self.t('安全关闭启动器','Close the launcher'),'exit',self._open_exit),
+        ]
+        for i,(title,sub,ic,cb) in enumerate(rows):
+            x=16+(i%2)*308; y=124+(i//2)*142; w=300; h=128; focused=i==self.idx
+            self._R(x,y,w,h,16,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
+            self._R(x+18,y+18,44,44,13,K.SURFACE3,K.STROKE,1)
+            self._icon(ic,x+27,y+27,26)
+            self._T(x+76,y+26,title,18,K.TEXT if focused else K.TEXT2,True,maxw=206)
+            # wrap subtitle
+            words=str(sub); lines=[]; cur=''
+            f=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(14*self.s))))
+            for ch in words:
+                if f.measure(cur+ch)/self.s>264 and cur: lines.append(cur); cur=ch
+                else: cur+=ch
+            if cur: lines.append(cur)
+            for k,line in enumerate(lines[:2]): self._T(x+18,y+78+k*19,line,14,K.MUTED)
+            if focused: self.canvas.create_oval(*self._P(x+w-29,y+19),*self._P(x+w-19,y+29),fill=hx(K.ACCENT),outline='')
+            self._hit(x,y,w,h,lambda n=i:self._home_open(n))
+        self._status()
+        self._footer([('A',self.t('打开','Open')),('←→↑↓',self.t('移动','Move')),('B',self.t('退出','Exit'))])
+
+    def _home_open(self,n):
+        self.idx=n; self._move('ok')
+
+    def _open_library(self):
+        self.page='library'; self.idx=self.row; self.message=''; self.tone='muted'; self.render()
+
+    def draw_library(self):
+        lang=self.lang
+        self._header()
+        self._heading(self.t('游戏库','Game Library'),self.t(f'{len(self.library)} 个本地 SWF 游戏','{len(self.library)} local SWF games'))
+        self._panel(16,124,364,268)
+        if not self.library:
+            self._T(198,244,self.t('这个文件夹里还没有 SWF','No SWFs in this folder'),14,K.MUTED,anchor='center')
+            self._button(120,284,156,38,self.t('选择游戏库','Choose library'),focused=True,cb=self._choose_library)
+        visible=5; first=self.idx-(visible-1) if self.idx>=visible else 0
+        for k in range(visible):
+            i=first+k
+            if i>=len(self.library): break
+            rel=self.library[i]; ry=133+k*50; focused=i==self.idx
+            self._R(24,ry,348,42,11,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
+            self._R(34,ry+9,24,24,7,K.ACCENT_INK if focused else K.SURFACE3,K.ACCENT if focused else K.STROKE,1)
+            self.canvas.create_oval(*self._P(41,ry+16),*self._P(51,ry+26),fill=hx(K.ACCENT if focused else K.MUTED),outline='')
+            self._T(68,ry+4,rel.name,14,K.TEXT if focused else K.TEXT2,True,maxw=228)
+            self._T(68,ry+23,self.t('多文件游戏','Multi-file') if rel.parent!=Path('.') else self.t('单文件','Single file'),11,K.MUTED)
+            if focused: self._T(350,ry+12,'›',18,K.ACCENT,True)
+            self._hit(24,ry,348,42,lambda n=i:self._select_row(n))
+        self._panel(392,124,232,268)
+        if self.library:
+            rel=self.library[self.idx]; path=Path(self.library_dir)/rel
+            self._icon('gamepad',410,142,36)
+            self._T(410,202,self.t('当前选择','SELECTED'),11,K.ACCENT2,True)
+            self._T(410,222,rel.name,14,K.TEXT,True,maxw=196)
+            self._T(410,246,rel.as_posix(),11,K.MUTED,maxw=196)
+            sz=size_label(path.stat().st_size) if path.is_file() else '-'
+            self._T(410,286,self.t('大小  ','Size  ')+sz,14,K.TEXT2)
+            self._button(406,342,204,36,self.t('查看详情','Open details'),'primary',True,cb=self._open_game)
+        else:
+            self._T(508,252,self.t('空','EMPTY'),14,K.DIM,True)
+        self._status()
+        self._footer([('A',self.t('打开详情','Open')),('B',self.t('返回','Back'))])
+
+    def _select_row(self,n):
+        self.idx=n; self.row=n; self.render()
+
+    def draw_game(self):
+        lang=self.lang; rel=self.rel
+        self._header()
+        self._heading(self.t('游戏详情','Game Details'),rel.name if rel else '')
+        self._panel(16,124,304,268)
+        self._icon('gamepad',34,142,44)
+        self._T(34,200,rel.name if rel else 'game.swf',18,K.TEXT,True,maxw=268)
+        self._T(34,228,self.t('多文件 Flash 游戏','Multi-file Flash game') if rel and rel.parent!=Path('.') else self.t('单文件 Flash 游戏','Single-file Flash game'),14,K.ACCENT2)
+        path=Path(self.library_dir)/rel if rel else None
+        if path and path.is_file(): self._T(34,254,self.t('文件大小  ','File size  ')+size_label(path.stat().st_size),14,K.TEXT2)
+        self.canvas.create_line(*self._P(34,274),*self._P(302,274),fill=hx(K.STROKE))
+        self._T(34,288,self.t('按键、连发、存档和备份仅属于这款游戏。','Controls, turbo, saves and backups belong to this game only.'),14,K.MUTED,maxw=268)
+        self._T(34,320,self.t('鼠标指针：系统指针（由播放器窗口管理）','Pointer: system cursor (managed by player window)'),12,K.MUTED,maxw=268)
+        self._T(34,344,self.t('退出：关闭播放器窗口即返回启动器','Exit: close the player window to return'),12,K.MUTED,maxw=268)
+        self._panel(336,124,288,268)
+        rows=[(self.t('开始游戏','Play Game'),self.t('启动前确认，然后打开 Ruffle','Pre-launch check, then open Ruffle'),self._game_action),
+              (self.t('按键与连发','Controls & Turbo'),self.t('修改本游戏的按键和连发模式','Edit bindings and turbo for this game'),self._game_action),
+              (self.t('备份进度','Back Up Saves'),self.t('复制并校验存档文件','Copy and verify save files'),self._game_action),
+              (self.t('还原进度','Restore Saves'),self.t('还原前会自动备份当前进度','Backs up current saves first'),self._game_action),
+              (self.t('返回游戏库','Back to Library'),'',self._game_action)]
+        for i,(title,sub,cb) in enumerate(rows):
+            y=134+i*50; focused=i==self.idx
+            self._R(344,y,272,44,11,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
+            self._T(358,y+(11 if sub else 14),title,14,K.TEXT if focused else K.TEXT2,True,maxw=230)
+            if sub: self._T(358,y+27,sub,11,K.MUTED,maxw=230)
+            if focused: self._T(596,y+10,'›',18,K.ACCENT if i==0 else K.TEXT2,True)
+            self._hit(344,y,272,44,lambda n=i:self._game_click(n))
+        self._status()
+        self._footer([('A',self.t('确定','Open')),('B',self.t('返回游戏库','Back'))])
+
+    def _game_click(self,n):
+        self.idx=n; self._game_action()
+
+    def draw_controls(self):
+        lang=self.lang; data=self.profile
+        self._header(self.rel.name if self.rel else None)
+        self._heading(self.t('按键与连发','Controls & Turbo'),self.t('修改立即保存到本游戏配置','Changes save to this game profile immediately'))
+        self._panel(16,124,344,268)
+        self._T(32,138,self.t('按键映射','KEY BINDINGS'),11,K.ACCENT2,True)
+        names={'east':self.t('东键 · A','East · A'),'west':self.t('西键 · B','West · B'),'north':self.t('北键 · X','North · X'),
+               'd-pad-up':self.t('十字键 ↑','D-pad Up'),'d-pad-down':self.t('十字键 ↓','D-pad Down'),
+               'd-pad-left':self.t('十字键 ←','D-pad Left'),'d-pad-right':self.t('十字键 →','D-pad Right')}
+        for i,b in enumerate(BUTTONS):
+            y=152+i*32; focused=self.idx==i
+            self._R(24,y,328,28,8,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
+            self._T(36,y+6,names[b],14,K.TEXT if focused else K.TEXT2,focused)
+            val=key_label(data['bindings'][b]); kw=max(44,self._measure(val,11)+16)
+            self._keycap(338-kw,y+2,kw,24,val,focused,11)
+            self._hit(24,y,328,28,lambda n=i:self._control_click(n))
+        self._panel(372,124,252,268)
+        self._T(388,138,self.t('连发模式','TURBO'),11,K.ACCENT2,True)
+        for j,b in enumerate(TURBO_BUTTONS):
+            i=len(BUTTONS)+j; y=170+j*66; focused=self.idx==i
+            self._R(380,y,236,54,11,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
+            bn={'east':self.t('东键 A','East A'),'west':self.t('西键 B','West B'),'north':self.t('北键 X','North X')}[b]
+            self._T(394,y+9,bn,14,K.TEXT if focused else K.TEXT2,True)
+            self._T(394,y+28,self.t('按住或点按连发','Hold or latch turbo'),11,K.MUTED)
+            m=data['turbo'][b]; ml=mode_label(lang,m); mw=self._measure(ml,11)+16
+            self._R(604-mw,y+16,mw,21,10,K.ACCENT if m!='off' else K.SURFACE3)
+            self._T(604-mw+8,y+21,ml,11,K.ACCENT_INK if m!='off' else K.MUTED,True)
+            self._hit(380,y,236,54,lambda n=i:self._control_click(n))
+        self._T(388,370,self.t('← → 切换，自动保存','← → change · auto-save'),11,K.MUTED)
+        self._status()
+        self._footer([('← →',self.t('更改','Change')),('B',self.t('返回详情','Back'))])
+
+    def _measure(self,text,size,bold=True):
+        key=(int(round(size)),bold)
+        if key not in self.fonts: self.fonts[key]=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(size*self.s))),weight='bold' if bold else 'normal')
+        return self.fonts[key].measure(str(text))/self.s
+
+    def _control_click(self,n):
+        self.idx=n; self.render()
+
+    def draw_backups(self):
+        lang=self.lang
+        self._header(self.rel.name if self.rel else None)
+        self._heading(self.t('还原进度','Restore Saves'),self.t('仅还原存档文件 · 不是即时存档','Save files only · not a save state'))
+        self._panel(16,124,608,268)
+        if not self.picks:
+            self._T(320,266,self.t('还没有进度备份','No backups yet'),18,K.MUTED,anchor='center')
+        else:
+            visible=5; first=self.idx-(visible-1) if self.idx>=visible else 0
+            for k in range(visible):
+                i=first+k
+                if i>=len(self.picks): break
+                p=self.picks[i]; ry=134+k*50; focused=i==self.idx
+                self._R(26,ry,588,42,11,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
+                label=self.t(f'备份 {i+1:02d}',f'Backup {i+1:02d}')
+                pw=self._measure(label,11,True)+16
+                self._R(38,ry+10,pw,21,10,K.ACCENT if focused else K.SURFACE3)
+                self._T(46,ry+15,label,11,K.ACCENT_INK if focused else K.TEXT2,True)
+                when=time.strftime('%Y-%m-%d  %H:%M:%S',time.localtime(p.stat().st_mtime))
+                self._T(148,ry+12,when,14,K.TEXT if focused else K.TEXT2,focused)
+                if focused: self._T(588,ry+10,'A',14,K.ACCENT,True)
+                self._hit(26,ry,588,42,lambda n=i:self._pick_backup(n))
+        self._status()
+        self._footer([('A',self.t('选择备份','Choose')),('B',self.t('返回详情','Back'))])
+
+    def _pick_backup(self,n):
+        self.idx=n; self._move('ok')
+
+    def draw_dialog(self):
+        # dim base page behind modal
+        if self.dialog_kind=='gate': self.draw_gate_base()
+        else: self.canvas.create_rectangle(0,0,self.canvas.winfo_width(),self.canvas.winfo_height(),fill=hx(K.BG),outline='')
+        self._R(0,0,640,480,0,(2,4,8))
+        # use a solid dark scrim
+        self.canvas.create_rectangle(*self._P(0,0),*self._P(640,480),fill=hx(K.BG),outline='')
+        restore=self.dialog_kind=='restore'; danger=self.dialog_kind in ('exit','error')
+        mx,my,mw,mh=76,70,488,340
+        self._R(mx,my,mw,mh,20,K.SURFACE,K.STROKE if restore else K.DANGER,2 if danger else 1)
+        badge=K.WARN if restore else K.DANGER
+        self._R(mx+24,my+22,40,40,12,K.SURFACE3 if restore else K.DANGER_BG)
+        self._icon('restore' if restore else 'exit',mx+32,my+30,24)
+        title=(self.t('还原进度？','Restore saves?') if restore else self.t('退出启动器？','Exit launcher?'))
+        eyebrow=(self.t('文件备份 · 非即时存档','FILE BACKUP · NOT A SAVE STATE') if restore else self.t('危险操作 · 需要确认','DESTRUCTIVE ACTION · CONFIRM'))
+        self._T(mx+78,my+24,title,23,K.TEXT,True)
+        self._T(mx+78,my+55,eyebrow,11,badge,True)
+        y=my+88
+        if restore:
+            lines=[self.t('当前进度会先自动备份，所选备份将在下次启动游戏时生效。','Current saves are backed up first. The chosen backup applies on the next launch.')]
+        else:
+            lines=[self.t('当前游戏会关闭并返回系统。','The current game will close and return to the system.'),self.t('未保存的游戏进度可能丢失。','Unsaved game progress may be lost.')]
+        for line in lines:
+            for sub in self._wrap(line,14,mw-48):
+                self._T(mx+24,y,sub,14,K.TEXT2); y+=21
+        if restore:
+            self._R(mx+24,y+4,mw-48,44,10,K.SURFACE2,K.STROKE)
+            self._T(mx+38,y+17,getattr(self,'confirm_label',''),14,K.TEXT2,maxw=mw-72); y+=56
+        oy=max(y+14,my+192 if restore else my+180)
+        opts=([self.t('取消，返回备份列表','Cancel, back to backups'),self.t('确认还原（下次启动生效）','Restore on next launch')] if restore else
+              [self.t('取消，继续使用','Cancel, keep using'),self.t('退出到系统','Exit to system')])
+        for i,label in enumerate(opts):
+            yy=oy+i*54; sel=i==self.idx; d=i==1
+            self._R(mx+24,yy,mw-48,44,11,K.DANGER_BG if sel and d else K.SELECT if sel else K.SURFACE2,K.DANGER if sel and d else K.ACCENT if sel else K.STROKE,2 if sel else 1)
+            self._T(mx+42,yy+14,label,14,K.DANGER if sel and d else K.TEXT if sel else K.TEXT2,sel,maxw=mw-108)
+            if sel: self._T(mx+mw-48,yy+12,'A',14,K.DANGER if d else K.ACCENT,True)
+            self._hit(mx+24,yy,mw-48,44,lambda n=i:self._dialog_click(n))
+        self._T(mx+24,my+mh-24,self.t('A 确认    B 取消','A  Confirm    B  Cancel'),11,K.MUTED)
+
+    def _dialog_click(self,n):
+        self.idx=n; self._move('ok')
+
+    def _wrap(self,text,size,maxw,bold=False):
+        f=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(size*self.s))),weight='bold' if bold else 'normal')
+        lines=[]; cur=''
+        for ch in str(text):
+            if ch=='\n': lines.append(cur); cur=''; continue
+            if f.measure(cur+ch)/self.s>maxw and cur: lines.append(cur); cur=ch
+            else: cur+=ch
+        if cur: lines.append(cur)
+        return lines
+
+    def draw_gate_base(self):
+        self._header(self.rel.name if self.rel else None)
+        self._heading(self.t('启动前检查','Before Launch'),'')
+        self._panel(16,124,608,268)
+
+    def draw_gate(self):
+        lang=self.lang
+        self.canvas.create_rectangle(0,0,self.canvas.winfo_width(),self.canvas.winfo_height(),fill=hx(K.BG),outline='')
+        self._header(self.rel.name if self.rel else None)
+        self._heading(self.t('启动前检查','Before Launch'),self.t('确认游戏信息与退出方式，再开始游戏','Review the game and exit method before launching'))
+        self._panel(16,124,608,268)
+        self._icon('gamepad',42,150,48)
+        self._T(104,154,self.rel.name if self.rel else 'game.swf',18,K.TEXT,True,maxw=500)
+        self._T(104,188,self.t('鼠标使用系统指针；关闭 Ruffle 窗口返回启动器。','Mouse uses the system pointer; close Ruffle to return.'),14,K.MUTED,maxw=500)
+        self._panel(40,244,560,58)
+        b=self.profile['bindings'] if self.profile else {}
+        summary='   '.join(f'{n}:{key_label(b.get(k,"space"))}' for n,k in [('A','east'),('B','west'),('X','north'),('↑','d-pad-up'),('↓','d-pad-down'),('←','d-pad-left'),('→','d-pad-right')])
+        self._T(56,258,self.t('当前按键','Bindings')+':  '+summary,14,K.TEXT2,maxw=536)
+        self._T(56,280,self.t('游戏结束后自动回到这个启动器。','Returns to this launcher when the player exits.'),12,K.MUTED,maxw=536)
+        self._button(40,326,250,42,self.t('取消','Cancel'),'secondary',self.idx==0,lambda:self._gate_click(0))
+        self._button(310,326,290,42,self.t('开始游戏','Start game'),'primary',self.idx==1,lambda:self._gate_click(1))
+        self._footer([('A',self.t('确定','Select')),('B',self.t('取消','Cancel'))])
+
+    def _gate_click(self,n):
+        self.idx=n; self._move('ok')
+
+    def draw_loading(self):
+        lang=self.lang
+        self._header(self.rel.name if self.rel else None)
+        self._heading(self.t('正在启动游戏','Launching Game'),self.rel.name if self.rel else '')
+        self._panel(16,124,608,268)
+        self._icon('play',42,156,54)
+        self._T(112,166,self.t('正在准备 Ruffle 播放器…','Preparing Ruffle player…'),18,K.TEXT,True)
+        self._T(112,196,self.t('大游戏首次加载可能需要一些时间','Large games may take a moment on first load'),14,K.MUTED)
+        self._R(112,240,472,9,4,K.SURFACE3)
+        self._R(112,240,max(9,472*self.loading_pct/100),9,4,K.ACCENT)
+        self._T(112,278,self.t('请不要关闭启动器或强制断电。','Do not close the launcher or power off.'),14,K.MUTED)
+        self._footer([('',self.t('启动完成后会自动进入游戏窗口','The player window opens automatically when ready'))])
+
+    def draw_error(self):
+        lang=self.lang
+        self.canvas.create_rectangle(0,0,self.canvas.winfo_width(),self.canvas.winfo_height(),fill=hx(K.BG),outline='')
+        mx,my,mw,mh=76,96,488,292
+        self._R(mx,my,mw,mh,20,K.SURFACE,K.DANGER,2)
+        self._R(mx+24,my+22,40,40,12,K.DANGER_BG)
+        self._icon('exit',mx+32,my+30,24)
+        self._T(mx+78,my+24,self.t('启动失败','Error'),23,K.TEXT,True)
+        self._T(mx+78,my+55,self.t('错误提示','ERROR'),11,K.DANGER,True)
+        y=my+86
+        for sub in self._wrap(self.error_text or self.t('播放器无法启动，请检查 Ruffle 路径。','The player could not start. Check the Ruffle path.'),14,mw-48)[:4]:
+            self._T(mx+24,y,sub,14,K.TEXT2); y+=21
+        self._button(mx+24,my+mh-74,mw-48,42,self.t('返回','Back'),'secondary',True,lambda:self._move('back'))
+        self._footer([('A / B',self.t('关闭提示','Close'))])
+
+    # ---------- screenshot / demo support ----------
+    def screenshot(self,page,outpath,lang='zh'):
+        self.page=page; self.render(); self.root.update_idletasks(); self.root.update()
+        self.canvas.postscript(file=outpath, colormode='color')
+        return outpath
+
+
+def main():
+    ap=argparse.ArgumentParser(add_help=False)
+    ap.add_argument('--screenshots')
+    ap.add_argument('--size',default='1024x768')
+    ap.add_argument('--lang',choices=('zh','en'),default='zh')
+    args,unknown=ap.parse_known_args()
+    root=tk.Tk()
+    if args.screenshots:
+        # Demo library and state for reproducible UI captures.
+        demo=Path('/tmp/gamesboom-desktop-demo'); demo.mkdir(parents=True,exist_ok=True)
+        for n in ['死神VS火影2.6.swf','街头霸王II.swf','乐高格斗忍者/main.swf','双人旋转赛车.swf','真人快打.swf']:
+            p=demo/n; p.parent.mkdir(parents=True,exist_ok=True)
+            if not p.exists(): p.write_bytes(b'FWS'+bytes(8)+b'0'*2048)
+        if 'x' in args.size: root.geometry(args.size.replace('x','x'))
+        app=DesktopUI(root,demo=True,spec_override={'library':demo,'state':Path('/tmp/gamesboom-desktop-demo-state'),'player':Path('/tmp/ruffle-demo')})
+        app.lang=args.lang; app.library_dir=demo; app.player=Path('/tmp/ruffle-demo')
+        app.library=sorted((p.relative_to(demo) for p in demo.rglob('*.swf')),key=str); app.spec['library']=demo
+        app.rel=None; app.profile={'schema':1,'bindings':{'east':'space','west':'x','north':'z','d-pad-up':'up','d-pad-down':'down','d-pad-left':'left','d-pad-right':'right'},'turbo':{'east':'off','west':'hold','north':'toggle'}}
+        out=Path(args.screenshots); out.mkdir(parents=True,exist_ok=True)
+        root.update_idletasks(); root.update()
+        # actual X window capture if ImageMagick import is available; otherwise postscript
+        def snap(name):
+            root.update_idletasks(); root.update()
+            try:
+                import subprocess
+                wid=str(root.winfo_id())
+                subprocess.run(['import','-window',wid,str(out/name)],check=True,timeout=8)
+            except Exception:
+                pass
+        app.page='home'; app.idx=0; app.message=app.t('准备就绪 · 选择游戏库开始','Ready · open the game library'); app.tone='accent'; app.render(); snap('desktop-home-'+args.lang+'.png')
+        app.page='library'; app.idx=0; app.message=''; app.tone='muted'; app.render(); snap('desktop-library-'+args.lang+'.png')
+        app._load_game(app.library[0]); app.profile={'schema':1,'bindings':{'east':'space','west':'x','north':'z','d-pad-up':'up','d-pad-down':'down','d-pad-left':'left','d-pad-right':'right'},'turbo':{'east':'off','west':'hold','north':'toggle'}}; app.page='game'; app.idx=0; app.render(); snap('desktop-game-'+args.lang+'.png')
+        app.page='controls'; app.idx=0; app.message=app.t('已自动保存','Saved automatically'); app.tone='accent'; app.render(); snap('desktop-controls-'+args.lang+'.png')
+        app.page='confirm'; app.dialog_kind='restore'; app.idx=0; app.confirm_label=app.t('备份 01  ·  2026-12-30 12:00','Backup 01  ·  2026-12-30 12:00'); app.render(); snap('desktop-restore-confirm-'+args.lang+'.png')
+        app.page='gate'; app.dialog_kind='gate'; app.idx=1; app.render(); snap('desktop-before-launch-'+args.lang+'.png')
+        app.page='loading'; app.loading_pct=68; app.render(); snap('desktop-loading-'+args.lang+'.png')
+        app.error_text=app.t('Ruffle 播放器不可用：请重新选择可执行文件。','Ruffle player unavailable: choose the executable again.'); app.page='error'; app.render(); snap('desktop-error-'+args.lang+'.png')
+        root.destroy(); return
+    app=DesktopUI(root)
+    root.update_idletasks(); app.render()
+    root.mainloop()
+
+
+if __name__=='__main__':
+    main()

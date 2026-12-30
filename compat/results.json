@@ -1,10 +1,53 @@
 [
   {
+    "device": "R36S / RK3326 (62.5GB card)",
+    "adapter": "arkos4clone",
+    "system": "ArkOS4Clone 20261008 (glibc 2.30)",
+    "frontend": "EmulationStation top-level Gamesboom Flash",
+    "runtime": "Gamesboom Flash 0.3.0-alpha.1 runtime files on card (new UI overlay deployed; new FN menu retest pending)",
+    "renderer": "EmulationStation + SDL2 KMSDRM",
+    "evidence": "hardware",
+    "checked": [
+      "Device screen capture at 2026-12-30 confirms ES boots directly into top-level Gamesboom Flash after StartupSystem=flash and system re ordering",
+      "9 Flash games available; Flash poster and OpenMoji keyboard/mouse/gamepad controller artwork visible on device",
+      "sync-gamelist.sh runs as ExecStartPre and populates /roms/flash/gamelist.xml; earlier user-launched games reached menu",
+      "0.2.0-alpha.8 package files verified byte-identical on card; 0.3.0-alpha.1 UI files deployed"
+    ],
+    "not_checked": [
+      "New 0.3.0-alpha.1 FN menu overlay with physical gamepad after the TTF cleanup fix",
+      "New brightness/volume/pointer calibration pages and exit-confirm dialog on physical hardware",
+      "Cold boot theme/boot-logo rotation on a freshly flashed clean card"
+    ],
+    "result": "partial",
+    "proof": "docs/images/es-flash.png (real device capture) + session.log evidence of old exit=-11 crash; new overlay requires hardware retest."
+  },
+  {
+    "device": "x86_64 development host (UI render)",
+    "adapter": "linux",
+    "system": "Linux / Xvfb / SDL dummy",
+    "frontend": "SDL/Cairo launcher UI + Tk desktop UI + overlay software renderer",
+    "runtime": "Gamesboom Flash 0.3.0-alpha.1",
+    "renderer": "SDL2 software renderer, Cairo, Tk Canvas under Xvfb",
+    "evidence": "offscreen",
+    "checked": [
+      "overlay/test-menu-pages.c renders home, bindings, pointer, stick test, key picker, restore pick/confirm, exit confirm, language row and volume page at 640x480 and 1024x768 in zh and en",
+      "handheld.py --screenshots renders all launcher pages at 640x480 and 1024x768 through actual draw() code",
+      "desktop.pyw --screenshots renders actual Tk window under Xvfb at 1024x768",
+      "README screenshots copied from these actual renders; before/after comparison uses old alpha.8 menu screenshot"
+    ],
+    "not_checked": [
+      "Physical gamepad navigation and readability on the R36S panel",
+      "Windows/macOS desktop runtime and Ruffle Desktop launch on those systems"
+    ],
+    "result": "partial",
+    "proof": "SDL_VIDEODRIVER=dummy python3 handheld.py arkos4clone --screenshots DIR --size 640x480; xvfb-run python3 desktop.pyw --screenshots DIR"
+  },
+  {
     "device": "R36S / RK3326",
     "adapter": "arkos4clone",
     "system": "ArkOS4Clone 20261008 (glibc 2.30, Python 3.7, SDL2 2.32, libSDL2_ttf 2.0.14)",
     "frontend": "EmulationStation top-level Flash system",
-    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.2.0-alpha.8 (glibc max 2.27)",
+    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.3.0-alpha.1 (glibc max 2.27)",
     "renderer": "SDL2 KMSDRM + libruffle_cursorfix single software pointer",
     "evidence": "build-only",
     "checked": [
@@ -35,7 +78,7 @@
     "adapter": "rocknix-r36s",
     "system": "ROCKNIX Sway/Wayland",
     "frontend": "EmulationStation top-level Flash (install-rocknix.sh adds system if absent)",
-    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.2.0-alpha.8",
+    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.3.0-alpha.1",
     "renderer": "SDL2 Wayland under Sway",
     "evidence": "build-only",
     "checked": [

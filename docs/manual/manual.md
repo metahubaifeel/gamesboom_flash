@@ -1,6 +1,6 @@
 # Gamesboom Flash 安装与使用手册
 
-**版本：0.2.0-alpha.8**  
+**版本：0.3.0-alpha.1**  
 项目地址：<https://github.com/metahubaifeel/gamesboom_flash>  
 下载页面：<https://github.com/metahubaifeel/gamesboom_flash/releases>
 
@@ -22,8 +22,8 @@
 
 | 系统 | 下载文件 |
 |---|---|
-| ArkOS4Clone / ArkOS（R36S） | `gamesboom_flash-0.2.0-alpha.8-arkos4clone.zip`（或 `-arkos.zip`） |
-| ROCKNIX（R36S） | `gamesboom_flash-0.2.0-alpha.8-rocknix-r36s.zip` |
+| ArkOS4Clone / ArkOS（R36S） | `gamesboom_flash-0.3.0-alpha.1-arkos4clone.zip`（或 `-arkos.zip`） |
+| ROCKNIX（R36S） | `gamesboom_flash-0.3.0-alpha.1-rocknix-r36s.zip` |
 | 桌面 Linux / Windows / macOS | 对应桌面包（可选） |
 
 ### ArkOS4Clone / ArkOS
@@ -56,15 +56,16 @@
 
 | 系统 | 下载包 | 需要安装 | 启动 |
 |---|---|---|---|
-| Windows 10/11 | `gamesboom_flash-0.2.0-alpha.8-windows.zip` | Python 3（安装时勾选 Add python.exe to PATH）+ 官方 Ruffle Desktop（<https://ruffle.rs/#downloads>） | 解压后双击 `Launch.cmd` |
-| macOS | `gamesboom_flash-0.2.0-alpha.8-macos.zip` | Python 3 + Ruffle Desktop | 解压后双击 `Launch.command`；被系统拦时右键“打开” |
-| Linux | `gamesboom_flash-0.2.0-alpha.8-linux.zip` | `python3-tk` + Ruffle Desktop | 解压后运行 `Launch.sh` |
+| Windows 10/11 | `gamesboom_flash-0.3.0-alpha.1-windows.zip` | Python 3（安装时勾选 Add python.exe to PATH）+ 官方 Ruffle Desktop（<https://ruffle.rs/#downloads>） | 解压后双击 `Launch.cmd` |
+| macOS | `gamesboom_flash-0.3.0-alpha.1-macos.zip` | Python 3 + Ruffle Desktop | 解压后双击 `Launch.command`；被系统拦时右键“打开” |
+| Linux | `gamesboom_flash-0.3.0-alpha.1-linux.zip` | `python3-tk` + Ruffle Desktop | 解压后运行 `Launch.sh` |
 
-第一次打开后：
+第一次打开后（0.3.0 新界面）：
 
-1. 启动器会自动检测常见位置的 Ruffle；没有检测到就点“选播放器”，选 `ruffle.exe` / `Ruffle.app` 里的 `ruffle` / `ruffle`。
-2. 点“选游戏库”，选择存放自己 `.swf` 的文件夹。
-3. 选一个游戏 → “开始游戏”，确认按键提示后即可；关闭 Ruffle 窗口返回启动器。桌面版不包含掌机 FN 覆盖菜单。
+1. 启动器自动检测常见位置的 Ruffle；没有检测到就在主页点 **Ruffle 播放器** 卡片，选 `ruffle.exe` / `Ruffle.app` 里的 `ruffle` / `ruffle`。
+2. 在主页点 **游戏库** 卡片，选择存放自己 `.swf` 的文件夹。
+3. 选择一个游戏查看详情与按键；开始游戏前会显示 **启动前检查**（按键摘要、退出提示），确认后进入加载页并启动。关闭 Ruffle 窗口返回启动器。
+4. 主页 **语言 / Language** 卡片可随时切换中文 / English；桌面版不包含掌机 FN 覆盖菜单。
 
 > 如果启动失败：确认 Python 已安装且带 Tk（Windows 检查 PATH，Linux 安装 `python3-tk`）；不要把来源不明的可执行文件加入杀毒白名单。
 
@@ -146,7 +147,7 @@ EASYROMS/flash/
 
 #### 方法 A：电脑下载，插卡拖动（推荐新手）
 
-![Windows 资源管理器拖放示意图](images/drag-drop-guide.png){width=100%}
+<img src="../images/add-games-drag-drop.png" width="100%" alt="Windows 资源管理器拖放示意图">
 
 1. 在 Windows / macOS / Linux 电脑上下载好 `.swf` 文件（多文件游戏先解压出文件夹）。
 2. **关机，拔出内存卡**，用读卡器插到电脑。
@@ -191,9 +192,7 @@ sudo systemctl restart emulationstation
 - 配置 512MB zram + 512MB swapfile，防止 R36S 的 1GB 内存被 ES 和 Ruffle 用满；
 - 安装开机图轮换：每次开机自动换下一张 `/boot/logo.bmp`（共 30 张 640×480 开机图）。
 
-![Flash 主题海报（原图，无叠字）](images/theme-flash.jpg){width=80%}
-
-![开机图轮换中的 30 张图](images/boot-art-sheet.jpg){width=100%}
+<img src="../images/es-flash.png" width="85%" alt="R36S 真机 EmulationStation 顶层 Gamesboom Flash">
 
 > 在普通的 ArkOS 卡上，主题/中文会在第一次进游戏时自动写入；开机图服务也会在第一次进游戏时自动安装。之后重启即生效。无需手动进设置调整主题或语言。
 
@@ -201,7 +200,9 @@ sudo systemctl restart emulationstation
 
 进入游戏后，按手柄的 **FN / Guide 键** 打开菜单。菜单会覆盖在游戏上方，左右/十字键移动，**A** 确定，**B** 返回，**FN** 关闭菜单回到游戏。
 
-![游戏内菜单首页](images/menu-home.png){width=85%}
+<img src="../images/ui-overlay-home-zh.png" width="85%" alt="游戏内菜单首页">
+
+<img src="../images/ui-launcher-home-zh.png" width="85%" alt="新版启动器主页（SDL/Cairo）">
 
 首页左侧是项目列表，右侧显示当前选中项的说明与滑块；选中音量/亮度后左右调整。首页项目：
 
@@ -222,7 +223,9 @@ sudo systemctl restart emulationstation
 
 ### 5.1 按键映射
 
-![按键映射页面](images/menu-bindings.png){width=85%}
+<img src="../images/ui-overlay-controls-zh.png" width="85%" alt="按键映射页面">
+
+<img src="../images/ui-overlay-key-picker-zh.png" width="85%" alt="键盘按键选择页">
 
 - 每行是一个物理按键/方向；进入一行后可用可视键盘选择 **1～3 个动作**（键盘键或鼠标左/右键）。
 - 在按键行按 **Y** 循环：普通 → 按住连发 → 点按开关连发。
@@ -232,14 +235,14 @@ sudo systemctl restart emulationstation
 
 ### 5.2 鼠标指针
 
-![鼠标指针来源](images/menu-pointer.png){width=85%}
+<img src="../images/ui-overlay-pointer-zh.png" width="85%" alt="鼠标指针来源">
 
 可选：**无** / **左摇杆** / **右摇杆** / **十字键**。  
 选为指针的那组方向只移动鼠标，不再同时触发方向键。光标使用单层原生箭头，不会出现两个十字准星。
 
 ### 5.3 摇杆与指针测试
 
-![摇杆与指针测试页](images/menu-calibration.png){width=85%}
+<img src="../images/ui-overlay-stick-test-zh.png" width="85%" alt="摇杆与指针测试页">
 
 - 上方两个圆盘显示左右摇杆实时 X/Y 数值；按键卡片显示当前按下的键。
 - **死区**：十字键左右调整（5%–50%）。
@@ -262,9 +265,19 @@ sudo systemctl restart emulationstation
   - 或按 **Select + Start**（R36S 键码 704/705），只向当前 Ruffle 进程发信号，ES 自动恢复；
   - 如遇到彻底卡死的进程，菜单退出会触发清理，最多等待几秒后结束子进程。
 
+### 5.6 启动器与桌面新界面
+
+启动器（SDL/Cairo）和桌面启动器（Tk）使用与 FN 菜单相同的 OLED 深色 token 和圆角卡片组件。主页、游戏库、游戏详情、按键与连发、手柄测试、备份/还原、启动前检查、加载/错误提示、退出确认都可完整用键盘/手柄/鼠标操作，并支持主页切换中文 / English。
+
+<img src="../images/ui-launcher-library-zh.png" width="85%" alt="启动器游戏库">
+<img src="../images/ui-launcher-controls-zh.png" width="85%" alt="启动器按键与连发">
+<img src="../images/ui-launcher-before-launch-zh.png" width="85%" alt="启动前检查">
+<img src="../images/ui-desktop-home-zh.png" width="85%" alt="桌面启动器主页">
+<img src="../images/ui-desktop-controls-zh.png" width="85%" alt="桌面按键与连发">
+
 ## 6. 真机游戏画面
 
-![R36S 真机运行 Kingdom Rush](images/real-game.png){width=85%}
+<img src="../images/real-game.png" width="85%" alt="R36S 真机运行 Kingdom Rush">
 
 上面是从 R36S 实际屏幕抓取的画面。第一次打开较大的 SWF（如 32MB 的 Kingdom Rush）在 RK3326 上可能需要约 40 秒加载；加载期间黑屏/未响应是正常的，请耐心等待，不要连续按退出。加载完成后即可操作。
 
@@ -283,7 +296,7 @@ R36S 只有约 918MB 可用内存，而 EmulationStation 与 Ruffle 会同时运
 ## 8. 常见问题
 
 **Q：点游戏后马上回到 ES？**  
-查看 `/roms/gamesboom_flash-data/games/<id>/session.log`。常见原因：配置文件格式不兼容、播放器缺失、SWF 头损坏或 OOM。当前版本已修复 Python 3.7 组合键 bug 和 OOM。
+查看 `/roms/gamesboom_flash-data/games/<id>/session.log`。常见原因：配置文件格式不兼容、播放器缺失、SWF 头损坏或 OOM。0.3.0 还修复了：在 FN 菜单选“继续游戏”时，旧代码在 `TTF_Quit()` 之后关闭第二个字体导致 `player exit=-11` SIGSEGV，从而直接退回 ES。新版本已调整字体关闭顺序，并加入退出确认弹窗（默认取消）。
 
 **Q：第一次打开很慢，是卡死了吗？**  
 大 SWF 首次加载需要 30–60 秒，期间请不要反复退出；加载完成后 FN 菜单才可响应。
