@@ -1,0 +1,20 @@
+放 Flash 游戏说明（Gamesboom Flash）
+
+1. 单文件游戏：把 xxx.swf 直接放到本目录 flash/ 下。
+   例：死神VS火影2.6.swf、街头霸王II.swf、双人旋转赛车.swf
+
+2. 多文件游戏：在本目录 flash/ 里新建一个文件夹，把主 SWF 和同目录的全部资源一起放进去，保持原来的目录结构和文件名。
+   本卡示例：flash/乐高格斗忍者/
+       main.swf                 ← 在 ES 里选这个主文件
+       AchieveDisplay.swf       ← 主文件依赖的资源，不能删
+   多文件包不要只复制 main.swf，也不要拆散资源文件夹。
+
+3. ES 的 Flash 分类会列出 flash/ 下所有 .swf；多文件游戏请选 main.swf / root.swf 或文件名带“开始/Start”的那个主文件。
+
+4. 不要使用 storage、config.ron、movie.swf 这些保留文件名；不要放符号链接。
+5. 不要随意改动已放好的游戏文件夹名或主文件名，否则存档会按新路径重新开始。
+6. 双人旋转赛车需要联网；大文件首次打开可能黑屏 30–60 秒，请耐心等待。
+7. 进入游戏后按 FN/Guide 打开菜单；Select+Start 退出回 ES。
+8. 新增游戏后如果 ES 列表没显示，回主菜单执行“更新游戏列表”或重启掌机。
+
+更多图文说明见：/roms/gamesboom_flash/manual/manual.pdf
