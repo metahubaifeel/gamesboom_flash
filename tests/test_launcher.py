@@ -172,7 +172,7 @@ class Fixture(unittest.TestCase):
         self.assertIn('name="Language" value="zh-CN"', text)
         self.assertTrue((theme / "flash/theme.xml").is_file())
         self.assertTrue((theme / "_art/posters/flash.jpg").is_file())
-        self.assertEqual((theme / "_art/controllers/flash.png").read_bytes(), b"pcart")
+        self.assertEqual((theme / "_art/controllers/flash.png").read_bytes(), (ROOT / "theme/epic/controller.png").read_bytes())
         self.assertTrue((self.tmp / "es_settings.cfg.gamesboom.bak").is_file())
 
     def test_boot_logo_rotates_in_order(self):

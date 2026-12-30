@@ -9,7 +9,7 @@ if [ -d "$THEME" ] && [ -d "$HERE/theme/epic" ]; then
     mkdir -p "$THEME/flash" "$THEME/_art/posters" "$THEME/_art/controllers"
     cp -f "$HERE/theme/epic/flash/theme.xml" "$THEME/flash/theme.xml"
     cp -f "$HERE/theme/epic/poster.jpg" "$THEME/_art/posters/flash.jpg"
-    if [ -f "$THEME/_art/controllers/pc.png" ]; then cp -f "$THEME/_art/controllers/pc.png" "$THEME/_art/controllers/flash.png"; fi
+    if [ -f "$HERE/theme/epic/controller.png" ]; then cp -f "$HERE/theme/epic/controller.png" "$THEME/_art/controllers/flash.png"; elif [ -f "$THEME/_art/controllers/psx.png" ]; then cp -f "$THEME/_art/controllers/psx.png" "$THEME/_art/controllers/flash.png"; fi
 fi
 # ES settings (user config) — use Python to preserve unrelated keys.
 SETTINGS=${GAMESBOOM_ES_SETTINGS:-/home/ark/.emulationstation/es_settings.cfg}
@@ -23,7 +23,7 @@ def put(s,name,val):
     line='<string name="'+name+'" value="'+val+'" />'
     if re.search(pat,s): return re.sub(pat,line,s)
     return s.rstrip('\n')+'\n'+line+'\n'
-s=put(s,'ThemeSet','R36S-theme-epic');s=put(s,'Language','zh-CN')
+s=put(s,'ThemeSet','R36S-theme-epic');s=put(s,'Language','zh-CN');s=put(s,'StartupSystem','flash')
 dir=os.path.dirname(p);fd,tmp=tempfile.mkstemp(dir=dir,prefix='.es_settings.')
 with os.fdopen(fd,'w',encoding='utf8') as f:f.write(s)
 try:os.chmod(tmp,0o644)
@@ -44,7 +44,13 @@ def fix(m):
     if '<fullname>' not in block: block=block.replace('</name>','</name>\n\t\t<fullname>Gamesboom Flash</fullname>',1)
     block=re.sub(r'<theme>[^<]*</theme>','<theme>flash</theme>',block,count=1)
     return block
-s2=re.sub(r'<system>\s*<name>flash\s*</name>.*?</system>',fix,s,flags=re.S)
+m=re.search(r'<system>\s*<name>flash\s*</name>.*?</system>',s,flags=re.S)
+if m:
+    block=fix(m)
+    s2=s[:m.start()]+s[m.end():]
+    s2=re.sub(r'(<systemList[^>]*>)',lambda mm:mm.group(1)+'\n\t'+block,s2,count=1,flags=re.S)
+else:
+    s2=s
 if s2!=s:
     dir=os.path.dirname(p);fd,tmp=tempfile.mkstemp(dir=dir,prefix='.es_systems.')
     with os.fdopen(fd,'w',encoding='utf8') as f:f.write(s2)
@@ -105,6 +111,27 @@ if line not in s:
     except OSError: pass
     os.replace(tmp,p)
 ARKSVC
+    fi
+    if [ -f "$HERE/sync-gamelist.sh" ]; then
+        chmod 755 "$HERE/sync-gamelist.sh" 2>/dev/null || true
+        if [ -f "$ES_SVC" ] && ! grep -q 'gamesboom_flash/sync-gamelist.sh' "$ES_SVC"; then
+            python3 - "$ES_SVC" "$ROOT" <<'ARKSYNC'
+import os,sys,tempfile
+p,root=sys.argv[1],sys.argv[2]
+s=open(p,encoding='utf8').read()
+line='ExecStartPre=/bin/bash '+root+'/gamesboom_flash/sync-gamelist.sh'
+if line not in s:
+    if '[Service]' in s: s=s.replace('[Service]','[Service]\n'+line,1)
+    else: s=s.replace('[Install]','[Service]\n'+line+'\n\n[Install]',1)
+    fd,tmp=tempfile.mkstemp(dir=os.path.dirname(p),prefix='.emulationstation.')
+    with os.fdopen(fd,'w',encoding='utf8') as f:f.write(s)
+    try: os.chmod(tmp,0o644)
+    except OSError: pass
+    os.replace(tmp,p)
+ARKSYNC
+            systemctl daemon-reload >/dev/null 2>&1 || true
+        fi
+        "$HERE/sync-gamelist.sh" || true
     fi
     if [ -w /boot/logo.bmp ]; then "$HERE/rotate-boot-logo.sh" || true; fi
 fi

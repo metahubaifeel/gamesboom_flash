@@ -24,8 +24,9 @@ OVERLAY = (
     "overlay/flash-quit-watch", "overlay/default.profile", "overlay/es-launch.sh",
     "overlay/build-quick-menu.sh", "overlay/install-arkos.sh", "overlay/install-rocknix.sh",
     "overlay/install-card-extras.sh", "overlay/rotate-boot-logo.sh",
+    "overlay/sync_gamelist.py", "overlay/sync-gamelist.sh", "overlay/add_game.py",
     "prebuilt/quick-menu.so", "prebuilt/arrowcursor.so",
-    "theme/epic/flash/theme.xml", "theme/epic/poster.jpg",
+    "theme/epic/flash/theme.xml", "theme/epic/poster.jpg", "theme/epic/controller.png",
 )
 DESKTOP_FILES = (
     "core.py", "backends.py", "saves.py", "desktop.pyw", "entries/desktop.sh",
@@ -38,6 +39,7 @@ SOURCE_EXTRA = (
     "overlay/test-pointer.c", "overlay/test-turbo.c", "overlay/test-direction-editor.c",
     "overlay/test-keycap-owners.c", "overlay/test-progress-backups.sh",
     "overlay/arrowcursor.c", "overlay/rotate-boot-logo.sh", "overlay/install-card-extras.sh",
+    "overlay/sync_gamelist.py", "overlay/sync-gamelist.sh", "overlay/add_game.py",
     "tools/validate.py", "tests/test_launcher.py",
     "tests/test_screen.py", "tests/pulse.c", "native/turbo.c", "native/build.sh",
     "ci/check.yml", "entries/ports.sh", "entries/desktop.cmd", ".github/pull_request_template.md",

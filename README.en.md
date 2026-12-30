@@ -2,7 +2,7 @@
 
 Play local Flash (`.swf`) games on **Windows, macOS, Linux** or an **R36S** handheld. No flashing, no system-wide input changes, no bundled games or Ruffle binaries.
 
-[Download latest](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) · [Illustrated manual (PDF)](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.2.0-alpha.7/manual.pdf) · [Manual HTML](docs/manual/index.html) · [中文](README.md) · [Performance](docs/performance.md)
+[Download latest](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) · [Illustrated manual (PDF)](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.2.0-alpha.8/manual.pdf) · [Manual HTML](docs/manual/index.html) · [中文](README.md) · [Performance](docs/performance.md)
 
 ![Gamesboom Flash in-game menu](docs/manual/images/menu-home.png)
 
@@ -25,6 +25,27 @@ The desktop launcher auto-detects common Ruffle install paths; otherwise click P
 - **Multi-file Flash**: create a folder under `EASYROMS/flash/` and copy the main SWF plus ALL sibling assets (XML/audio/images/other SWFs) keeping the original structure. In EmulationStation choose the main file (`main.swf` / `root.swf`). Do not copy only the main SWF, split resource folders, use reserved names (`storage`, `config.ron`, `movie.swf`) or symlinks.
 
 Example on the card: single-file `死神VS火影2.6.swf`, `街头霸王II.swf`, `双人旋转赛车.swf`; multi-file `乐高格斗忍者/main.swf` + `AchieveDisplay.swf`. See the manual section 3.1 and `EASYROMS/flash/放游戏说明.txt`.
+
+## Add games: drag & drop or SSH
+
+**Drag & drop:** download the SWF on your PC, power off and remove the card, open `EASYROMS/flash`, drag the single SWF or the whole multi-file folder in, eject safely, boot the handheld. Flash is the first system and the list refreshes on boot.
+
+**SSH:** enable ArkOS SSH/Remote Services, then from PowerShell/terminal:
+
+```sh
+scp "game.swf" ark@<handheld-ip>:/roms/flash/
+scp -r "multi-file-game-folder" ark@<handheld-ip>:/roms/flash/
+```
+
+Or log in and download directly on the handheld:
+
+```sh
+ssh ark@<handheld-ip>
+python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.swf"
+python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name "My Game"
+```
+
+Change the default password with `passwd`. Reboot after adding; `sync-gamelist.sh` runs before EmulationStation starts.
 
 ## In-game FN menu
 

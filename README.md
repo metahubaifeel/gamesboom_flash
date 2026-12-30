@@ -3,9 +3,10 @@
 **在 Windows、macOS、Linux 电脑或 R36S 掌机上玩本地 Flash（SWF）游戏。**  
 不刷机，不改系统输入，不捆绑游戏和 Ruffle；一份启动器，三种桌面系统 + ArkOS/ArkOS4Clone/ROCKNIX 掌机。
 
-[下载最新版](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.2.0-alpha.7/manual.pdf) · [网页手册](docs/manual/index.html) · [English](README.en.md) · [性能笔记](docs/performance.md)
+[下载最新版](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.2.0-alpha.8/manual.pdf) · [网页手册](docs/manual/index.html) · [English](README.en.md) · [性能笔记](docs/performance.md)
 
 ![R36S 真机运行 Kingdom Rush](docs/manual/images/real-game.png){width=48%}
+![EmulationStation 顶层 Gamesboom Flash](docs/manual/images/es-flash.png){width=48%}
 ![Gamesboom Flash 游戏内菜单](docs/manual/images/menu-home.png){width=48%}
 
 ## 30 秒开始：按你的系统选
@@ -37,6 +38,29 @@
 - **多文件**：在 `EASYROMS/flash/` 下新建一个文件夹，把主 SWF 和全部资源（其他 SWF、XML、音频、图片）**按原目录结构一起**放进去；ES 里选 `main.swf` / `root.swf` 等主文件。不要只复制主 SWF、不要拆开资源文件夹、不要使用 `storage`/`config.ron`/`movie.swf` 保留名或符号链接。
 
 卡里已有示例：单文件 `死神VS火影2.6.swf`、`街头霸王II.swf`、`双人旋转赛车.swf`；多文件 `乐高格斗忍者/main.swf`。详细说明与更多例子见 [图文手册 3.1 节](docs/manual/manual.md) 和 `EASYROMS/flash/放游戏说明.txt`。
+
+## 两种加游戏方式：拖放 / SSH
+
+**拖放（新手）：** 在电脑下载 `.swf`（多文件先解压），关机拔卡插读卡器，打开 `EASYROMS\flash`，把单文件或**整个游戏文件夹**拖进去，安全弹出插回掌机开机即可。
+
+![拖放示意图](docs/manual/images/drag-drop-guide.png){width=72%}
+
+**SSH：** 掌机与电脑同 Wi-Fi，打开 ArkOS 的 SSH/Remote Services；在电脑 PowerShell/终端：
+
+```sh
+scp "game.swf" ark@<掌机IP>:/roms/flash/
+scp -r "多文件游戏文件夹" ark@<掌机IP>:/roms/flash/
+```
+
+也可登录掌机直接下载：
+
+```sh
+ssh ark@<掌机IP>
+python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.swf"
+python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name "我的游戏"
+```
+
+默认账号 `ark`，请登录后及时 `passwd` 改密码。添加完成后重启掌机；开机脚本会自动 `sync-gamelist.sh` 刷新列表。
 
 ## 游戏内 FN 菜单
 

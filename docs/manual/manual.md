@@ -1,6 +1,6 @@
 # Gamesboom Flash 安装与使用手册
 
-**版本：0.2.0-alpha.7**  
+**版本：0.2.0-alpha.8**  
 项目地址：<https://github.com/metahubaifeel/gamesboom_flash>  
 下载页面：<https://github.com/metahubaifeel/gamesboom_flash/releases>
 
@@ -22,8 +22,8 @@
 
 | 系统 | 下载文件 |
 |---|---|
-| ArkOS4Clone / ArkOS（R36S） | `gamesboom_flash-0.2.0-alpha.7-arkos4clone.zip`（或 `-arkos.zip`） |
-| ROCKNIX（R36S） | `gamesboom_flash-0.2.0-alpha.7-rocknix-r36s.zip` |
+| ArkOS4Clone / ArkOS（R36S） | `gamesboom_flash-0.2.0-alpha.8-arkos4clone.zip`（或 `-arkos.zip`） |
+| ROCKNIX（R36S） | `gamesboom_flash-0.2.0-alpha.8-rocknix-r36s.zip` |
 | 桌面 Linux / Windows / macOS | 对应桌面包（可选） |
 
 ### ArkOS4Clone / ArkOS
@@ -56,9 +56,9 @@
 
 | 系统 | 下载包 | 需要安装 | 启动 |
 |---|---|---|---|
-| Windows 10/11 | `gamesboom_flash-0.2.0-alpha.7-windows.zip` | Python 3（安装时勾选 Add python.exe to PATH）+ 官方 Ruffle Desktop（<https://ruffle.rs/#downloads>） | 解压后双击 `Launch.cmd` |
-| macOS | `gamesboom_flash-0.2.0-alpha.7-macos.zip` | Python 3 + Ruffle Desktop | 解压后双击 `Launch.command`；被系统拦时右键“打开” |
-| Linux | `gamesboom_flash-0.2.0-alpha.7-linux.zip` | `python3-tk` + Ruffle Desktop | 解压后运行 `Launch.sh` |
+| Windows 10/11 | `gamesboom_flash-0.2.0-alpha.8-windows.zip` | Python 3（安装时勾选 Add python.exe to PATH）+ 官方 Ruffle Desktop（<https://ruffle.rs/#downloads>） | 解压后双击 `Launch.cmd` |
+| macOS | `gamesboom_flash-0.2.0-alpha.8-macos.zip` | Python 3 + Ruffle Desktop | 解压后双击 `Launch.command`；被系统拦时右键“打开” |
+| Linux | `gamesboom_flash-0.2.0-alpha.8-linux.zip` | `python3-tk` + Ruffle Desktop | 解压后运行 `Launch.sh` |
 
 第一次打开后：
 
@@ -141,6 +141,45 @@ EASYROMS/flash/
 | 古惑狼赛车 / 马里奥赛车 / V拉力赛车3 / 极品飞车10 卡本峡谷 | 赛车 |
 
 > 新增后若 ES 没有立刻显示，退出当前游戏回到主菜单，执行 **UPDATE GAMES LISTS / 更新游戏列表**，或重启一次掌机。GBA 游戏使用 ArkOS 自带 GBA 模拟器（RetroArch）运行；本手册不再展开 GBA 模拟器设置。
+
+### 3.3 两种添加游戏的方法：电脑拖放 / SSH
+
+#### 方法 A：电脑下载，插卡拖动（推荐新手）
+
+![Windows 资源管理器拖放示意图](images/drag-drop-guide.png){width=100%}
+
+1. 在 Windows / macOS / Linux 电脑上下载好 `.swf` 文件（多文件游戏先解压出文件夹）。
+2. **关机，拔出内存卡**，用读卡器插到电脑。
+3. 打开 `EASYROMS` 里的 `flash` 文件夹：
+   - 单文件：把 `.swf` 直接拖到 `flash` 窗口空白处；
+   - 多文件：把**整个游戏文件夹**拖到 `flash` 窗口（保持里面主 SWF 和资源在一起）。
+4. 等复制完成，点击系统“安全弹出/推出”再拔卡。
+5. 插回掌机开机。本卡已将 Flash 设为第一项并自动扫描列表，新游戏会出现在 **Gamesboom Flash** 分类里。
+
+#### 方法 B：SSH 连接掌机安装/下载
+
+掌机和电脑连同一个 Wi-Fi；在 ArkOS 中打开 SSH / Remote Services 开关（默认用户 `ark`，默认密码建议拿到卡后立刻用 `passwd` 修改）。电脑打开终端 / PowerShell：
+
+```sh
+# 1) 从电脑上传单个 SWF 或整个多文件夹
+scp "死神VS火影2.6.swf" ark@<掌机IP>:/roms/flash/
+scp -r "乐高格斗忍者" ark@<掌机IP>:/roms/flash/
+
+# 2) 也可以在掌机上直接 SSH 登录并下载（支持 SWF 或 zip）
+ssh ark@<掌机IP>
+python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.swf"
+python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name "我的游戏"
+```
+
+- `add_game.py` 会校验 SWF 头、拒绝覆盖已有文件、拒绝 zip 路径穿越，并自动刷新 `gamelist.xml`。
+- 也可手动同步并重启 ES：
+
+```sh
+/roms/gamesboom_flash/sync-gamelist.sh
+sudo systemctl restart emulationstation
+```
+
+- 开机时 `emulationstation.service` 的 `ExecStartPre` 会自动运行 `sync-gamelist.sh`，所以拖放/SSH 添加后重启掌机就能看到新游戏。
 
 ## 4. 开机后的画面
 

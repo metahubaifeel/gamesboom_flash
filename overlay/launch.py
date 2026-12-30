@@ -169,7 +169,7 @@ def apply_user_branding(root, log):
         if theme.is_dir() and src.is_dir():
             copy_if_changed(src / "flash" / "theme.xml", theme / "flash" / "theme.xml")
             copy_if_changed(src / "poster.jpg", theme / "_art" / "posters" / "flash.jpg")
-            pc = theme / "_art" / "controllers" / "pc.png"
+            pc = src / "controller.png"
             if pc.is_file():
                 copy_if_changed(pc, theme / "_art" / "controllers" / "flash.png")
         candidates = []

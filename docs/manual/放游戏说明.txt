@@ -18,3 +18,11 @@
 8. 新增游戏后如果 ES 列表没显示，回主菜单执行“更新游戏列表”或重启掌机。
 
 更多图文说明见：/roms/gamesboom_flash/manual/manual.pdf
+
+
+【两种添加方法】
+A. 电脑拖放：下载 .swf（多文件先解压）→ 关机拔卡插电脑 → 打开 EASYROMS/flash → 单文件拖进去；多文件把整个文件夹拖进去 → 安全弹出 → 插回掌机开机。
+B. SSH：电脑和掌机连同一 WiFi，开启 ArkOS SSH/Remote Services；电脑执行
+   scp game.swf ark@掌机IP:/roms/flash/
+   或登录掌机直接下载：python3 /roms/gamesboom_flash/add_game.py "URL" [--name 名称]
+   添加后重启掌机会自动刷新游戏列表；也可手动 /roms/gamesboom_flash/sync-gamelist.sh 后重启 ES。
