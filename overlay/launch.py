@@ -223,13 +223,22 @@ def apply_root_branding(root, state_root, log):
     if not script.is_file():
         return
     try:
-        check = subprocess.run(["sudo", "-n", "true"], stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL)
-        if check.returncode != 0:
+        # On ArkOS/ArkOS4Clone the es config/systemd directories are writable
+        # by the ark user (uid 1002), so try direct first; only fall back to
+        # passwordless sudo when a host is more restrictive.
+        r = subprocess.run(["bash", str(script), str(root), str(ASSETS)],
+                           stdout=log, stderr=subprocess.STDOUT, timeout=25)
+        if r.returncode == 0:
+            marker.write_text("1\n")
             return
-        subprocess.run(["sudo", "-n", "bash", str(script), str(root), str(ASSETS)],
-                       stdout=log, stderr=subprocess.STDOUT, timeout=25)
-        marker.write_text("1\n")
+        if shutil.which("sudo"):
+            check = subprocess.run(["sudo", "-n", "true"], stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL)
+            if check.returncode == 0:
+                r2 = subprocess.run(["sudo", "-n", "bash", str(script), str(root), str(ASSETS)],
+                                    stdout=log, stderr=subprocess.STDOUT, timeout=25)
+                if r2.returncode == 0:
+                    marker.write_text("1\n")
     except Exception as exc:
         log.write("root branding skipped: %s\n" % exc)
         log.flush()

@@ -53,25 +53,28 @@ if s2!=s:
     os.replace(tmp,p)
 PY
 fi
-# ArkOS/ArkOS4Clone boot logo rotation.
+# ArkOS/ArkOS4Clone boot logo rotation: hook ExecStartPre into the existing
+# emulationstation.service (no new enable symlink needed; directory is writable).
 if [ "$ROOT" = "/roms" ] && [ -d "$HERE/boot" ]; then
-    if [ ! -f /etc/systemd/system/gamesboom-boot-art.service ]; then
-        cat >/etc/systemd/system/gamesboom-boot-art.service <<EOF
-[Unit]
-Description=Gamesboom boot art rotation
-After=local-fs.target
-Before=emulationstation.service
-[Service]
-Type=oneshot
-ExecStart=/bin/bash $ROOT/gamesboom_flash/rotate-boot-logo.sh
-[Install]
-WantedBy=multi-user.target
-EOF
-        mkdir -p /etc/systemd/system/multi-user.target.wants
-        ln -sf /etc/systemd/system/gamesboom-boot-art.service /etc/systemd/system/multi-user.target.wants/gamesboom-boot-art.service
-        systemctl daemon-reload >/dev/null 2>&1 || true
-    fi
     chmod 755 "$HERE/rotate-boot-logo.sh" 2>/dev/null || true
+    ES_SVC=/etc/systemd/system/emulationstation.service
+    if [ -f "$ES_SVC" ] && ! grep -q 'gamesboom_flash/rotate-boot-logo.sh' "$ES_SVC"; then
+        [ -f "$ES_SVC.gamesboom.bak" ] || cp -a "$ES_SVC" "$ES_SVC.gamesboom.bak"
+        python3 - "$ES_SVC" "$ROOT" <<'ARKSVC'
+import os,sys,tempfile
+p,root=sys.argv[1],sys.argv[2]
+s=open(p,encoding='utf8').read()
+line='ExecStartPre=+/bin/bash '+root+'/gamesboom_flash/rotate-boot-logo.sh'
+if line not in s:
+    if '[Service]' in s: s=s.replace('[Service]','[Service]\n'+line,1)
+    else: s=s.replace('[Install]','[Service]\n'+line+'\n\n[Install]',1)
+    fd,tmp=tempfile.mkstemp(dir=os.path.dirname(p),prefix='.emulationstation.')
+    with os.fdopen(fd,'w',encoding='utf8') as f:f.write(s)
+    try: os.chmod(tmp,0o644)
+    except OSError: pass
+    os.replace(tmp,p)
+ARKSVC
+    fi
     "$HERE/rotate-boot-logo.sh" || true
 fi
 exit 0
