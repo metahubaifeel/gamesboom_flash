@@ -5,6 +5,12 @@ static bool chord_block;
 static Uint32 shown_frames;
 void SDL_GL_SwapWindow(SDL_Window *window){
     static void (*next)(SDL_Window *);if(!next)next=dlsym(RTLD_NEXT,"SDL_GL_SwapWindow");
+#ifdef NGP_SESSION_MOUSE
+    if(osd_until){
+        if(SDL_TICKS_PASSED(SDL_GetTicks(),osd_until)){osd_until=0;osd_percent=-1;}
+        else if(osd_percent>=0 && window)draw_volume_osd(window);
+    }
+#endif
     next(window);shown_frames++;
 }
 static void sys_emit(int i,int binding,bool press){

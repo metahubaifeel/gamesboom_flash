@@ -22,7 +22,10 @@ DOCS = (
 OVERLAY = (
     "overlay/launch.py", "overlay/compile-face-profile.py", "overlay/flash-saves.py",
     "overlay/flash-quit-watch", "overlay/default.profile", "overlay/es-launch.sh",
-    "overlay/build-quick-menu.sh", "overlay/install-arkos.sh", "overlay/install-rocknix.sh", "prebuilt/quick-menu.so",
+    "overlay/build-quick-menu.sh", "overlay/install-arkos.sh", "overlay/install-rocknix.sh",
+    "overlay/install-card-extras.sh", "overlay/rotate-boot-logo.sh",
+    "prebuilt/quick-menu.so", "prebuilt/arrowcursor.so",
+    "theme/epic/flash/theme.xml", "theme/epic/poster.jpg",
 )
 DESKTOP_FILES = (
     "core.py", "backends.py", "saves.py", "desktop.pyw", "entries/desktop.sh",
@@ -34,6 +37,7 @@ SOURCE_EXTRA = (
     "overlay/system-taps.h", "overlay/test-menu-pages.c", "overlay/icon-preview.c",
     "overlay/test-pointer.c", "overlay/test-turbo.c", "overlay/test-direction-editor.c",
     "overlay/test-keycap-owners.c", "overlay/test-progress-backups.sh",
+    "overlay/arrowcursor.c", "overlay/rotate-boot-logo.sh", "overlay/install-card-extras.sh",
     "tools/validate.py", "tests/test_launcher.py",
     "tests/test_screen.py", "tests/pulse.c", "native/turbo.c", "native/build.sh",
     "ci/check.yml", "entries/ports.sh", ".github/pull_request_template.md",
@@ -57,9 +61,9 @@ def archive(files, target, out):
         "files": {n: hashlib.sha256(b).hexdigest() for n, b in sorted(files.items())},
     }
     files = dict(files)
-    files["jijibao-flash/BUILD.json"] = (json.dumps(info, sort_keys=True, indent=2) + "\n").encode()
+    files["gamesboom_flash/BUILD.json"] = (json.dumps(info, sort_keys=True, indent=2) + "\n").encode()
     out.mkdir(parents=True, exist_ok=True)
-    dest = out / ("jijibao-flash-" + version + "-" + target + ".zip")
+    dest = out / ("gamesboom_flash-" + version + "-" + target + ".zip")
     with zipfile.ZipFile(dest, "w") as z:
         for name, data in sorted(files.items()):
             zi = zipfile.ZipInfo(name, (2000, 1, 1, 0, 0, 0))
@@ -75,13 +79,16 @@ def package(target, out):
     if target in OVERLAY_TARGETS:
         files = {}
         for name in OVERLAY:
-            files["jijibao-flash/" + Path(name).name] = checked(name)
+            dest = name if name.startswith("theme/") else Path(name).name
+            files["gamesboom_flash/" + dest] = checked(name)
         for doc in DOCS:
-            files["jijibao-flash/" + Path(doc).name] = checked(doc)
-        files["jijibao-flash/" + OVERLAY_TARGETS[target]] = checked("overlay/" + OVERLAY_TARGETS[target])
+            files["gamesboom_flash/" + Path(doc).name] = checked(doc)
+        files["gamesboom_flash/" + OVERLAY_TARGETS[target]] = checked("overlay/" + OVERLAY_TARGETS[target])
+        for boot in sorted((ROOT / "boot").glob("boot-*.bmp")):
+            files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
         return archive(files, target, out)
     if target in DESKTOP_TARGETS:
-        prefix = "jijibao-flash/"
+        prefix = "gamesboom_flash/"
         files = {}
         for name in DOCS:
             files[prefix + Path(name).name] = checked(name)
@@ -98,7 +105,9 @@ def package(target, out):
         names = set(DOCS) | set(OVERLAY) | set(DESKTOP_FILES) | set(SOURCE_EXTRA)
         names |= {"adapters/" + t + ".json" for t in DESKTOP_TARGETS + ("arkos", "arkos4clone", "rocknix-r36s")}
         for name in sorted(names):
-            files["jijibao-flash/" + name] = checked(name)
+            files["gamesboom_flash/" + name] = checked(name)
+        for boot in sorted((ROOT / "boot").glob("boot-*.bmp")):
+            files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
         return archive(files, target, out)
     raise ValueError("Unknown package target: " + target)
 

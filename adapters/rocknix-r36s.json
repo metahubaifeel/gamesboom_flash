@@ -10,5 +10,5 @@
   "arch": "aarch64",
   "status": "candidate",
   "library": "../flash",
-  "state": "../jijibao-flash-data"
+  "state": "../gamesboom_flash-data"
 }

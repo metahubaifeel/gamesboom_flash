@@ -1,41 +1,26 @@
-# Jijibao Flash
+# Gamesboom Flash · gamesboom_flash
 
-**0.2.0-alpha.1** · [中文](README.md) · [Compatibility](compat/results.json) · [Acceptance](docs/acceptance.md) · [Licenses](THIRD_PARTY.md)
+**0.2.0-alpha.2** · [中文](README.md) · [Compatibility](compat/results.json) · [Acceptance](docs/acceptance.md) · [Licenses](THIRD_PARTY.md)
 
-Put local `.swf` games in the card's `flash/` folder, open them from the **top-level Flash system** in EmulationStation, and press **FN / Guide** while playing to open the Jijibao settings overlay. There is no Ports entry and no command line needed to add games.
+Put local `.swf` files in the card's `flash/` folder and open them from the **top-level Flash system** in EmulationStation. Press **FN / Guide** during play for the Gamesboom overlay. No Ports entry and no manual theme/language editing.
 
-## In-game FN menu
+## Features
 
-- **Full remapping**: 24 rows — 10 controller buttons (A/B/X/Y, L1/R1, L2/R2, L3/R3), Select/Start, D-pad four ways, both sticks eight ways. Each physical control can emit 1–3 keyboard keys or mouse left/right; clear or restore defaults.
-- **Per-key turbo**: select a binding row and press Y to cycle normal → hold/toggle turbo. Each key repeats its own action; multiple keys can run together; opening the FN menu stops active pulses.
-- **Pointer source**: off / left stick / right stick / D-pad. The occupied group only moves the pointer and does not also send its direction keys.
-- **Stick calibration and click test**: live left/right axes, D-pad and button indicators, adjustable radial deadzone (5–50%) and response curve (0.5–2.5×) with a curve graph, plus a pointer target that counts configured mouse-left clicks. Save on the home page to apply to this game.
-- **Single pointer layer**: no gptokeyb virtual mouse is started; the overlay pointer and `libruffle_cursorfix` provide one cursor layer.
-- **Brightness**: discovers `/sys/class/backlight`, adjustable with left/right on the home page while playing.
-- **Progress backups/restores**: verified whole-tree save copies per game; restore is confirmed, backs up current saves first and applies before the next launch. This is not a save state.
-- **Reliable exit**: menu exit, or Select+Start signalled only to the current Ruffle child; ES returns when it exits.
-- **Per-game isolation**: controls, turbo, pointer, deadzone/curve and saves do not leak between games; game files are never modified.
+- **24-row remapping** (A/B/X/Y, L1/R1, L2/R2, L3/R3, Select/Start, D-pad and both sticks), 1–3 keyboard/mouse actions per row, per-key hold/toggle turbo, pointer source selection.
+- **Single arrow cursor**: `arrowcursor.so` forces SDL's native single-layer arrow and replaces the old crosshair bitmap + GL overlay (no double crosshair).
+- **Stick/pointer calibration**: live axes/buttons, deadzone 5–50%, response curve 0.5–2.5× with graph, click target counter.
+- **Brightness & volume**: backlight discovery plus a volume row/bar via fixed amixer controls; pressing physical volume keys shows a 1.6s in-game volume bar (waits briefly for the system volume service to avoid double-stepping).
+- **Save backups/restore**, **per-game isolation**, **reliable FN/Select+Start exit**, **cleaner immediate UI** (no left accent stripe, no duplicate hints, no fade/slide animation).
+- **Automatic Epic theme + Chinese + Flash poster**: on first card launch, user-owned ES settings are backed up and set to `R36S-theme-epic` / `zh-CN`; `flash` theme folder/poster is added. With passwordless `sudo -n`, the ES flash fullname and boot-art service are installed too.
+- **Boot art rotation**: 30 640×480 24-bit BMPs included; `rotate-boot-logo.sh` cycles `/boot/logo.bmp` for the next U-Boot boot (state in `.boot-index`).
+- **Stability**: Ruffle gets `MALLOC_ARENA_MAX=2`; every game logs to `gamesboom_flash-data/games/<id>/session.log`. Old `jijibao-flash-data` is migrated automatically. Opening-map freeze still needs real-device log confirmation (not claimed fixed).
 
-## Systems and installation
+## Install
 
-### ArkOS / ArkOS4Clone (R36S / RK3326)
+- **ArkOS / ArkOS4Clone (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.2-arkos4clone.zip` (arkos archive identical). Requires the stock top-level Flash system, installed Ruffle Handheld `native_v020/ruffle-native.aarch64`, Python 3.7+, SDL2, SDL2_ttf and a system CJK font. Extract `gamesboom_flash/` into the EASYROMS root; prepared cards just reboot and open the top-level Flash category. On a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once (backs up `/usr/local/bin/flash.sh`). Put SWFs in `flash/`; multifile games in their own folder.
+- **ROCKNIX (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.2-rocknix-r36s.zip`; extract under `/storage/roms/` and run `install-rocknix.sh` once. Wayland/Sway environment is preserved; ROCKNIX hardware, boot service and mixer remain candidate.
+- **Desktop Linux/Windows/macOS**: retained optional Ruffle Desktop frontend; Linux offscreen probe tested, Windows/macOS portable entries not executed. No in-game overlay there.
 
-Release: `jijibao-flash-0.2.0-alpha.1-arkos4clone.zip` (the `arkos` archive is equivalent).
+## Data & removal
 
-Requires the stock top-level Flash system, an installed Ruffle Handheld v0.8.36-rc4 native player (`native_v020/ruffle-native.aarch64`, not redistributed here), Python 3.7+, SDL2, SDL2_ttf and a CJK font (ArkOS includes Noto/Droid fonts; no font is bundled). For a prepared card with `flash.sh` already pointing at Jijibao Flash: power off, extract `jijibao-flash/` into the `EASYROMS` root, and put local SWF files in `flash/` (multifile titles in their own subfolder). Reboot and select the game in the top-level **Flash** category. On an unprepared ArkOS card run `jijibao-flash/install-arkos.sh` once (backs up `/usr/local/bin/flash.sh` as `.orig` and points it to this launcher). Other ES systems, games, saves and themes are untouched.
-
-### ROCKNIX (R36S / RK3326)
-
-Release: `jijibao-flash-0.2.0-alpha.1-rocknix-r36s.zip`. Extract `jijibao-flash/` under `/storage/roms/` and run `jijibao-flash/install-rocknix.sh` once; it backs up `es_systems.cfg` and adds the scoped top-level `Flash` system only if absent. `launch.py` keeps the Sway/Wayland environment when running from `/storage/roms`. Same native Ruffle Handheld, Python 3.7+, SDL2/SDL2_ttf and font prerequisites. Games go in `/storage/roms/flash/`.
-
-### Desktop Linux / Windows / macOS
-
-The desktop archive remains the optional Ruffle Desktop frontend: choose a local library and Ruffle executable, review bindings before play, close the player window to exit, and stop unresponsive players. The Linux package was checked under Xvfb with real Ruffle Desktop 0.6.0-stable rendering an original silent probe; Windows/macOS packages are portable entries that have not been run on those systems. Desktop has no FN overlay, turbo or calibration.
-
-## Data, exit and removal
-
-Card data lives in `jijibao-flash-data/` at the ROM root: one directory per game keyed by relative path hash, with `profile`, `storage/`, `snapshots/` and `session.log`. Legacy Ruffle Handheld saves are not migrated automatically; moving/renaming a game changes its ID. Exit via FN menu → Exit game or Select+Start; the read-only watcher signals only the launched player PID. To uninstall, quit the game, remove `jijibao-flash/`; keep or back up and remove `jijibao-flash-data/` separately. Restore `.orig` if the one-time ArkOS wrapper install changed `/usr/local/bin/flash.sh`.
-
-## Boundaries
-
-No SWF, BIOS, save, font, Ruffle binary or commercial game is included. The new FN overlay has not yet completed physical R36S acceptance on this machine; see `compat/results.json` for separately labelled old-base hardware evidence and new build checks. Controllers with a different GUID may need `JJF_GAME_CONTROLLER_CONFIG` overrides. ROCKNIX Wayland on hardware and other CFWs are not yet claimed as certified.
+State lives in `<ROMROOT>/gamesboom_flash-data/` (profile, storage, snapshots, session.log). Exit via FN menu or Select+Start (signals only the launched PID). Remove `gamesboom_flash/` and optionally its data folder; restore `.orig` wrapper and `.gamesboom.bak` settings if needed; disable the boot service with `systemctl disable gamesboom-boot-art.service`. No SWF/BIOS/save/font/Ruffle binary is bundled. See `compat/results.json` for separately recorded old-base hardware launch evidence and new build checks.

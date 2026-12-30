@@ -7,7 +7,7 @@
   "renderer": "kmsdrm",
   "audio": "alsa",
   "library": "../../flash",
-  "state": "../../jijibao-flash-data",
+  "state": "../../gamesboom_flash-data",
   "player": "../rufflehandheld/runtime/core/native_v020/ruffle-native.aarch64",
   "digest": "aa080b95afc09825dfa455094bc54c5a5171a6b3090ab7c2fae898cb0905e320",
   "multi": "../rufflehandheld/runtime/core/native_multifile/ruffle-native-multifile.aarch64",

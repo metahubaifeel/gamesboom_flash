@@ -4,8 +4,8 @@
 set -eu
 ROOT=${1:-/storage/roms}
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-mkdir -p "$ROOT/jijibao-flash"
-cp -a "$SRC/." "$ROOT/jijibao-flash/"
+mkdir -p "$ROOT/gamesboom_flash"
+cp -a "$SRC/." "$ROOT/gamesboom_flash/"
 CFG=${JJF_ES_CFG:-/storage/.config/emulationstation/es_systems.cfg}
 if [ -z "${JJF_ES_CFG:-}" ] && [ ! -f "$CFG" ]; then
   if [ -f /usr/config/emulationstation/es_systems.cfg ]; then
@@ -16,17 +16,17 @@ if [ -z "${JJF_ES_CFG:-}" ] && [ ! -f "$CFG" ]; then
   fi
 fi
 if [ ! -f "$CFG" ]; then
-  echo "Installed files to $ROOT/jijibao-flash. ES systems config not found; add the flash system manually." >&2
+  echo "Installed files to $ROOT/gamesboom_flash. ES systems config not found; add the flash system manually." >&2
   exit 1
 fi
-BACKUP="${CFG}.before-jijibao-flash"
+BACKUP="${CFG}.before-gamesboom_flash"
 [ -f "$BACKUP" ] || cp -a "$CFG" "$BACKUP"
 if grep -q 'name>flash</name>' "$CFG"; then
   echo "Flash system already present in $CFG; files updated."
   exit 0
 fi
 TMP=$(mktemp)
-awk -v cmd="python3 $ROOT/jijibao-flash/launch.py --rom-root $ROOT %ROM%" -v root="$ROOT" '
+awk -v cmd="python3 $ROOT/gamesboom_flash/launch.py --rom-root $ROOT %ROM%" -v root="$ROOT" '
   /<\/systemList>/ && !done {
     print "\t<system>";
     print "\t\t<name>flash</name>";

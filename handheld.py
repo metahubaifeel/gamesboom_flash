@@ -24,7 +24,7 @@ def run(spec, lang):
                 message=t('No mapped controller. Returning in six seconds.','没有可用手柄，六秒后返回系统。')
             elif missing_since is not None: message='';missing_since=None
             ui.box(0,0,640,480,'101a2a'); ui.box(0,0,640,6,'58dfbc')
-            ui.text(24,38,'JIJIBAO   /   FLASH',19,'58dfbc'); ui.text(24,75,spec['label'],23)
+            ui.text(24,38,'GAMESBOOM   /   FLASH',19,'58dfbc'); ui.text(24,75,spec['label'],23)
             if page=='home':
                 rows=[t('Library','游戏库'),t('Test controller','测试摇杆与按键'),'English / 中文',t('Return to frontend','退出到系统')]
             elif page=='library': rows=library or [t('No SWFs in library','游戏库没有 SWF')]
@@ -129,4 +129,4 @@ if __name__=='__main__':
     def finish(signum, frame): raise SystemExit(128+signum)
     signal.signal(signal.SIGTERM,finish)
     try: run(get_adapter(args.adapter),args.lang)
-    except (OSError,ValueError,RuntimeError) as exc: sys.exit('Jijibao Flash: '+str(exc))
+    except (OSError,ValueError,RuntimeError) as exc: sys.exit('Gamesboom Flash: '+str(exc))

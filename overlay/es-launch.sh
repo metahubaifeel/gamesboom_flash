@@ -17,10 +17,10 @@ if [ -z "$ROOT" ]; then
     SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P)
     # bridge lives at <rom-root>/ports/rufflehandheld/runtime/es-launch.sh on ArkOS
     maybe=$(CDPATH= cd -- "$SCRIPT_DIR/../../.." 2>/dev/null && pwd -P || true)
-    if [ -n "$maybe" ] && [ -d "$maybe/jijibao-flash" ]; then ROOT="$maybe"; fi
+    if [ -n "$maybe" ] && [ -d "$maybe/gamesboom_flash" ]; then ROOT="$maybe"; fi
 fi
 if [ -z "$ROOT" ] && [ -d /roms ]; then ROOT=/roms; fi
 if [ -z "$ROOT" ] && [ -d /storage/roms ]; then ROOT=/storage/roms; fi
-[ -n "$ROOT" ] && [ -d "$ROOT/jijibao-flash" ] || { echo 'Jijibao Flash runtime missing' >&2; exit 2; }
+[ -n "$ROOT" ] && [ -d "$ROOT/gamesboom_flash" ] || { echo 'Gamesboom Flash runtime missing' >&2; exit 2; }
 [ -n "$SWF" ] && [ -f "$SWF" ] || { echo 'No existing SWF received' >&2; exit 2; }
-exec python3 "$ROOT/jijibao-flash/launch.py" --rom-root "$ROOT" "$SWF"
+exec python3 "$ROOT/gamesboom_flash/launch.py" --rom-root "$ROOT" "$SWF"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jijibao Flash in-game overlay launcher for ArkOS / ArkOS4Clone / ROCKNIX.
+"""Gamesboom Flash in-game overlay launcher for ArkOS / ArkOS4Clone / ROCKNIX.
 
 Uses the existing Ruffle Handheld native player only as a player backend;
 input, in-game menu, pointer, brightness, turbo and save backups are owned by
@@ -20,6 +20,7 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
+ASSETS = HERE if (HERE / "theme").is_dir() else HERE.parent
 
 CONTROLLER = (
     "190000004b4800000011000000010000,GO-Super Gamepad,"
@@ -37,8 +38,8 @@ class UserError(Exception):
 def find_rom_root(explicit):
     if explicit:
         root = Path(explicit)
-    elif os.environ.get("JJF_ROM_ROOT"):
-        root = Path(os.environ["JJF_ROM_ROOT"])
+    elif os.environ.get("GAMESBOOM_ROM_ROOT") or os.environ.get("JJF_ROM_ROOT"):
+        root = Path(os.environ.get("GAMESBOOM_ROM_ROOT") or os.environ.get("JJF_ROM_ROOT"))
     elif Path("/roms").is_dir():
         root = Path("/roms")
     elif Path("/storage/roms").is_dir():
@@ -52,7 +53,7 @@ def find_rom_root(explicit):
 
 
 def find_player(movie, root, multi):
-    override = os.environ.get("JJF_PLAYER")
+    override = os.environ.get("GAMESBOOM_PLAYER") or os.environ.get("JJF_PLAYER")
     candidates = []
     if override:
         candidates.append(Path(override))
@@ -61,7 +62,7 @@ def find_player(movie, root, multi):
     for base in (root, Path("/roms"), Path("/storage/roms")):
         p = base / "ports/rufflehandheld/runtime/core" / (multi_bin if multi else suffix)
         candidates.append(p)
-        candidates.append(base / "jijibao-flash/player" / (multi_bin if multi else suffix))
+        candidates.append(base / "gamesboom_flash/player" / (multi_bin if multi else suffix))
     for path in candidates:
         if path.is_file() and os.access(str(path), os.X_OK):
             return path.resolve()
@@ -71,17 +72,9 @@ def find_player(movie, root, multi):
     )
 
 
-def find_cursorfix(root):
-    override = os.environ.get("JJF_CURSORFIX")
-    candidates = []
-    if override:
-        candidates.append(Path(override))
-    for base in (root, Path("/roms"), Path("/storage/roms")):
-        candidates.extend([
-            base / "ports/rufflehandheld/runtime/core/native_v020/libruffle_cursorfix.aarch64.so",
-            base / "jijibao-flash/libruffle_cursorfix.aarch64.so",
-            base / "ports/rufflehandheld/runtime/core/native_multifile/libruffle_cursorfix.aarch64.so",
-        ])
+def find_arrowcursor():
+    override = os.environ.get("GAMESBOOM_ARROWCURSOR") or os.environ.get("JJF_ARROWCURSOR")
+    candidates = ([Path(override)] if override else []) + [ASSETS / "arrowcursor.so", HERE / "arrowcursor.so"]
     for path in candidates:
         if path.is_file():
             return path.resolve()
@@ -136,6 +129,112 @@ def apply_pending(state, log):
         log.flush()
 
 
+def copy_if_changed(src, dst):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    data = src.read_bytes()
+    if dst.is_file() and dst.read_bytes() == data:
+        return
+    tmp = dst.with_name(dst.name + ".gamesboom.tmp")
+    tmp.write_bytes(data)
+    try:
+        tmp.chmod(0o644)
+    except OSError:
+        pass
+    tmp.replace(dst)
+
+
+def put_setting(text, name, value):
+    pat = r'<string\s+name="' + re.escape(name) + r'"\s+value="[^"]*"\s*/>'
+    line = '<string name="' + name + '" value="' + value + '" />'
+    if re.search(pat, text):
+        return re.sub(pat, line, text, count=1)
+    return text.rstrip("\n") + "\n" + line + "\n"
+
+
+def apply_user_branding(root, log):
+    """Make Epic theme + Chinese UI active without manual ES settings edits.
+
+    Only touches the user's own ES settings/theme files; never overwrites games,
+    ROMs or unrelated settings. Quietly skips hosts without these directories.
+    """
+    if os.environ.get("GAMESBOOM_NO_BRANDING") == "1":
+        return
+    explicit = bool(os.environ.get("GAMESBOOM_BRANDING") == "1" or
+                    os.environ.get("GAMESBOOM_THEME_DIR") or os.environ.get("GAMESBOOM_ES_SETTINGS"))
+    if not explicit and root.as_posix() not in ("/roms", "/storage/roms"):
+        return
+    try:
+        theme = Path(os.environ.get("GAMESBOOM_THEME_DIR") or (root / "themes" / "R36S-theme-epic"))
+        src = ASSETS / "theme" / "epic"
+        if theme.is_dir() and src.is_dir():
+            copy_if_changed(src / "flash" / "theme.xml", theme / "flash" / "theme.xml")
+            copy_if_changed(src / "poster.jpg", theme / "_art" / "posters" / "flash.jpg")
+            pc = theme / "_art" / "controllers" / "pc.png"
+            if pc.is_file():
+                copy_if_changed(pc, theme / "_art" / "controllers" / "flash.png")
+        candidates = []
+        if os.environ.get("GAMESBOOM_ES_SETTINGS"):
+            candidates.append(Path(os.environ["GAMESBOOM_ES_SETTINGS"]))
+        candidates.extend([
+            Path("/home/ark/.emulationstation/es_settings.cfg"),
+            Path("/storage/.config/emulationstation/es_settings.cfg"),
+            Path.home() / ".emulationstation" / "es_settings.cfg",
+        ])
+        seen = set()
+        for settings in candidates:
+            if settings in seen or not settings.is_file():
+                continue
+            seen.add(settings)
+            if not os.access(str(settings), os.W_OK):
+                continue
+            try:
+                original = settings.read_text(encoding="utf8")
+                updated = put_setting(original, "ThemeSet", "R36S-theme-epic")
+                updated = put_setting(updated, "Language", "zh-CN")
+                if updated == original:
+                    continue
+                backup = settings.with_name(settings.name + ".gamesboom.bak")
+                if not backup.exists():
+                    backup.write_text(original, encoding="utf8")
+                tmp = settings.with_name(settings.name + ".gamesboom.tmp")
+                tmp.write_text(updated, encoding="utf8")
+                try:
+                    tmp.chmod(settings.stat().st_mode & 0o7777)
+                except OSError:
+                    pass
+                tmp.replace(settings)
+            except OSError as exc:
+                log.write("branding settings skipped: %s\n" % exc)
+                log.flush()
+    except OSError as exc:
+        log.write("branding skipped: %s\n" % exc)
+        log.flush()
+
+
+def apply_root_branding(root, state_root, log):
+    if os.environ.get("GAMESBOOM_NO_BRANDING") == "1" or os.environ.get("GAMESBOOM_BRANDING"):
+        return
+    if root.as_posix() not in ("/roms", "/storage/roms"):
+        return
+    marker = state_root / ".card-extras-installed"
+    if marker.exists() or not shutil.which("sudo"):
+        return
+    script = ASSETS / "install-card-extras.sh"
+    if not script.is_file():
+        return
+    try:
+        check = subprocess.run(["sudo", "-n", "true"], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
+        if check.returncode != 0:
+            return
+        subprocess.run(["sudo", "-n", "bash", str(script), str(root), str(ASSETS)],
+                       stdout=log, stderr=subprocess.STDOUT, timeout=25)
+        marker.write_text("1\n")
+    except Exception as exc:
+        log.write("root branding skipped: %s\n" % exc)
+        log.flush()
+
+
 def launch(args):
     root = find_rom_root(args.rom_root)
     movie, rel = safe_game(root, args.swf)
@@ -143,8 +242,8 @@ def launch(args):
     flash_root = (root / "flash").resolve()
     multi = movie.parent != flash_root
     player = find_player(movie, root, multi)
-    cursorfix = find_cursorfix(root)
-    quick_menu = Path(os.environ.get("JJF_QUICK_MENU") or (HERE / "quick-menu.so"))
+    arrowcursor = find_arrowcursor()
+    quick_menu = Path(os.environ.get("GAMESBOOM_QUICK_MENU") or os.environ.get("JJF_QUICK_MENU") or (HERE / "quick-menu.so"))
     if not quick_menu.is_file():
         raise UserError("quick-menu.so is missing from " + str(HERE))
     profile_compiler = HERE / "compile-face-profile.py"
@@ -153,7 +252,14 @@ def launch(args):
     for p in (profile_compiler, saves_helper, watcher):
         if not p.is_file():
             raise UserError("Missing launcher helper: " + p.name)
-    state_root = Path(os.environ.get("JJF_STATE") or (root / "jijibao-flash-data")).resolve()
+    state_root = Path(os.environ.get("GAMESBOOM_STATE") or os.environ.get("JJF_STATE") or
+                      (root / "gamesboom_flash-data")).resolve()
+    legacy_state = (root / "jijibao-flash-data").resolve()
+    if state_root == (root / "gamesboom_flash-data").resolve() and not state_root.exists() and legacy_state.is_dir():
+        try:
+            legacy_state.rename(state_root)
+        except OSError:
+            pass
     state = state_root / "games" / hashlib.sha256(rel.as_posix().encode("utf8")).hexdigest()
     storage = state / "storage"
     state.mkdir(parents=True, exist_ok=True)
@@ -175,6 +281,8 @@ def launch(args):
     try:
         log.write("%s launch %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), rel.name))
         log.flush()
+        apply_user_branding(root, log)
+        apply_root_branding(root, state_root, log)
         apply_pending(state, log)
         data = session / "ruffle_data"
         data.mkdir()
@@ -208,16 +316,16 @@ def launch(args):
         qm = session / "qm.so"
         shutil.copy2(quick_menu, qm)
         preload = str(qm)
-        if cursorfix:
+        if arrowcursor:
             cf = session / "cursor.so"
-            shutil.copy2(cursorfix, cf)
+            shutil.copy2(arrowcursor, cf)
             preload += ":" + str(cf)
-        controller = os.environ.get("JJF_GAME_CONTROLLER_CONFIG") or CONTROLLER
+        controller = os.environ.get("GAMESBOOM_GAME_CONTROLLER_CONFIG") or os.environ.get("JJF_GAME_CONTROLLER_CONFIG") or CONTROLLER
         env = os.environ.copy()
         # ArkOS/ArkOS4Clone ES launches directly onto KMSDRM. ROCKNIX runs ES
         # inside Sway/Wayland, so keep its Wayland environment and let SDL use it.
         rocknix = root.as_posix().startswith("/storage/") or Path("/storage/.config").is_dir()
-        video_driver = os.environ.get("JJF_SDL_VIDEODRIVER")
+        video_driver = os.environ.get("GAMESBOOM_SDL_VIDEODRIVER") or os.environ.get("JJF_SDL_VIDEODRIVER")
         if not video_driver:
             video_driver = "wayland" if (rocknix and env.get("WAYLAND_DISPLAY")) else "kmsdrm"
         if video_driver != "wayland":
@@ -225,7 +333,7 @@ def launch(args):
             env.pop("DISPLAY", None)
         env.update({
             "SDL_VIDEODRIVER": video_driver,
-            "SDL_AUDIODRIVER": os.environ.get("JJF_SDL_AUDIODRIVER", "alsa"),
+            "SDL_AUDIODRIVER": os.environ.get("GAMESBOOM_SDL_AUDIODRIVER") or os.environ.get("JJF_SDL_AUDIODRIVER", "alsa"),
             "SDL_GAMECONTROLLERCONFIG": controller,
             "RUFFLE_PROFILE": str(native_profile),
             "FLASH_PILOT_FACE_PROFILE": str(profile),
@@ -233,13 +341,14 @@ def launch(args):
             "FLASH_GAME_TITLE": movie.stem,
             "FLASH_SWF_NAME": movie.name,
             "LD_PRELOAD": preload,
+            "MALLOC_ARENA_MAX": os.environ.get("GAMESBOOM_MALLOC_ARENA_MAX", "2"),
             "PYTHONDONTWRITEBYTECODE": "1",
         })
         # Optional extra controller rows (e.g. another R36S pad revision).
-        extra = os.environ.get("JJF_EXTRA_CONTROLLER_CONFIG")
+        extra = os.environ.get("GAMESBOOM_EXTRA_CONTROLLER_CONFIG") or os.environ.get("JJF_EXTRA_CONTROLLER_CONFIG")
         if extra:
             env["SDL_GAMECONTROLLERCONFIG"] = controller + "\n" + extra
-        log.write("player=%s cursorfix=%s\n" % (player.name, "yes" if cursorfix else "no"))
+        log.write("player=%s arrowcursor=%s\n" % (player.name, "yes" if arrowcursor else "no"))
         log.flush()
         proc = subprocess.Popen([str(player)], cwd=str(session), env=env,
                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
@@ -299,7 +408,7 @@ def launch(args):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(description="Jijibao Flash in-game menu launcher")
+    ap = argparse.ArgumentParser(description="Gamesboom Flash in-game menu launcher")
     ap.add_argument("swf", help="SWF inside ROMROOT/flash")
     ap.add_argument("--rom-root", default=None)
     ap.add_argument("--allow-nonzero", action="store_true")
@@ -316,7 +425,7 @@ def main(argv):
         return launch(args)
     except UserError as exc:
         # ES/terminal only; no private paths or save contents.
-        sys.stderr.write("Jijibao Flash: %s\n" % exc)
+        sys.stderr.write("Gamesboom Flash: %s\n" % exc)
         return 2
 
 

@@ -1,59 +1,60 @@
-# 机机爆 Flash · Jijibao Flash
+# Gamesboom Flash · gamesboom_flash
 
-**0.2.0-alpha.1** · [English](README.en.md) · [兼容记录](compat/results.json) · [验收表](docs/acceptance.md) · [适配器](docs/adapter.md) · [许可](THIRD_PARTY.md)
+**0.2.0-alpha.2** · [English](README.en.md) · [兼容记录](compat/results.json) · [验收表](docs/acceptance.md) · [适配器](docs/adapter.md) · [许可](THIRD_PARTY.md)
 
-把 Flash 游戏放进卡的 `flash/` 文件夹，在 EmulationStation 的**顶层 Flash 分类**里选中它，游戏内按 **FN / Guide 键**打开机机爆设置菜单。不再需要 Ports 入口，也不需要命令行加游戏。
+把本地 `.swf` 放进卡的 `flash/` 文件夹，在 EmulationStation 的**顶层 Flash 分类**里选中游戏。游戏中按 **FN / Guide 键**打开 Gamesboom 覆盖菜单。不再使用 Ports 入口，也不再要求手动编辑主题或语言。
 
-## 游戏内 FN 菜单（本版重点）
+## 本版完成
 
-- **完整按键映射**：10 个手柄键（A/B/X/Y、L1/R1、L2/R2、L3/R3）、Select/Start、十字键四向、左右摇杆八向共 24 行；每个物理键可发 1–3 个键盘键或鼠标左/右键，支持清空和恢复默认。
-- **单键连发**：选中按键行按 Y 循环「普通 → 按住连发 → 点按开关连发」；每个键重复自己的动作，可多键同时开启；打开 FN 菜单时自动取消连发。
-- **鼠标指针来源**：无 / 左摇杆 / 右摇杆 / 十字键；选中作为指针的方向组只移动指针，不触发方向键。
-- **摇杆测试与校准**：实时显示左右摇杆 X/Y、十字键、全部按键；左右调死区（5%–50%），上下调响应曲线（0.5x–2.5x），带响应曲线图；移动指针到靶心并用配置的鼠标左键计数点击测试。设置回首页保存后对该游戏生效。
-- **单层光标**：不再启动 gptokeyb 虚拟鼠标；摇杆指针和 `libruffle_cursorfix` 只保留一层光标。
-- **屏幕亮度**：自动发现 `/sys/class/backlight` 设备，首页左右即时调整，无需退出游戏。
-- **进度备份/还原**：按游戏保存整棵存档目录；还原需二次确认，先备份当前进度，下次启动前应用；不是即时存档。
-- **可靠退出**：设置页可退出；Select+Start 只向当前 Ruffle 子进程发信号；退出后自动回 ES。
-- **每游戏独立配置**：键位、连发、指针、死区、曲线和存档互不串档；游戏文件不改写。
+### 游戏内 FN 菜单
 
-菜单视觉为深蓝 + 青绿高亮，适合 640×480；提示和按键布局也可在 1024×768 上缩放。
+- **完整 24 行映射**：A/B/X/Y、L1/R1、L2/R2、L3/R3、Select/Start、十字键四向、左右摇杆八向；每行可发 1–3 个键盘键或鼠标左/右键，支持默认恢复、清空和每游戏草稿保存。
+- **单键连发**：普通 / 按住连发 / 点按开关连发，可多键同时；打开 FN 菜单停止正在运行的连发。
+- **鼠标指针来源**：无 / 左摇杆 / 右摇杆 / 十字键；占用组只移动指针。
+- **单箭头鼠标**：新的 `arrowcursor.so` 只保留 SDL 原生的单层箭头光标，移除了旧 crosshair 位图和 GL 叠加层，解决“两个十字准星”和准星不是箭头的问题。
+- **摇杆与指针测试页**：实时左右轴值、全部按键、死区 5–50%、响应曲线 0.5–2.5x、曲线图、移动十字光标点击靶心计数；保存后对游戏生效。
+- **屏幕亮度**：自动发现 `/sys/class/backlight` 设备，首页左右即时调整。
+- **音量**：首页提供音量条与百分比，左右每步 5%；游戏内按物理音量键时，除了调用 `amixer`，还会在画面底部显示音量条 1.6 秒（先等待系统服务处理，避免重复加减）。`amixer` 控台顺序为 Master/Playback/Speaker/PCM/Headphone/Digital；找不到时显示不可用。
+- **进度备份/还原**：整树校验备份；还原二次确认、先备份当前进度、下次启动应用；不是即时存档。
+- **可靠退出**：FN 菜单退出或 Select+Start；只向当前 Ruffle 子进程发信号。
+- **界面重做**：去掉列表左侧装饰色条、删掉重复说明和无用图标、取消淡入滑动动画；行内只保留名称和值/操作，异常状态才高亮，底部固定最短按键提示。
 
-## 支持的系统与安装
+### 主题、中文与开机图
+
+- 启动器首次在 ArkOS/ArkOS4Clone 卡上运行时会自动做用户级设置（无须手动进菜单）：
+  - 给已安装的 `R36S-theme-epic` 添加 `flash` 系统主题页、`_art/posters/flash.jpg` 海报（GAMESBOOM / FLASH）和控制器图标；
+  - 把 `es_settings.cfg` 写成 `ThemeSet=R36S-theme-epic`、`Language=zh-CN`；保留其他配置并生成 `.gamesboom.bak` 备份。
+- 若系统允许 `sudo -n`（ArkOS 默认通常允许），还会自动把 ES 的 `flash` 系统显示名改为 `Gamesboom Flash`，并安装开机图轮换服务。
+- 压缩包带 **30 张 640×480 24-bit BMP** 开机图（21 张 TreeOS 风格 + 9 张新系列），安装为 `/roms/gamesboom_flash/boot/`，由 `rotate-boot-logo.sh` 在每次启动时轮换 `/boot/logo.bmp` 供下一次 U-Boot 显示；索引存于 `.boot-index`。不轮换时的 ArkOS 单张 `logo.bmp` 问题一并解决。
+- 没有管理员权限时，主题与中文仍写入当前用户拥有的 ES 配置；只有系统级 `es_systems.cfg`/开机服务需要 `sudo`，不会阻塞游戏启动。
+
+### 稳定性
+
+- 修复游戏卡死方向的环境问题：默认给 Ruffle 设置 `MALLOC_ARENA_MAX=2` 降低 1GB RK3326 上的分配器竞争；每局写到 `gamesboom_flash-data/games/<id>/session.log`，失败时保留记录。打开地图卡死的根因仍需用真机日志确认，本版不冒充实测通过。
+- 状态目录从旧 `jijibao-flash-data` 首次启动时自动迁移到 `gamesboom_flash-data`，保留已有进度与每游戏配置。
+
+## 安装
 
 ### ArkOS / ArkOS4Clone（R36S / RK3326）
 
-发布包：`jijibao-flash-0.2.0-alpha.1-arkos4clone.zip`（`arkos` 包内容相同）。
+发布包：`gamesboom_flash-0.2.0-alpha.2-arkos4clone.zip`（`arkos` 内容相同）。
 
-前提：已有 EmulationStation 的顶层 Flash 系统（ArkOS/ArkOS4Clone 自带），以及 Ruffle Handheld v0.8.36-rc4 原生播放器（`native_v020/ruffle-native.aarch64`，不随包分发）。需要系统 Python 3.7+、SDL2、SDL2_ttf、CJK 字体（ArkOS 自带 Noto/Droid 字体；包内不带字体）。
-
-**一拖即用**（给已经准备好 `flash.sh` 的机机爆卡）：
-
-1. 关机拔卡，在电脑上打开 `EASYROMS` 分区。
-2. 把压缩包里的 `jijibao-flash/` 文件夹整个拖到 `EASYROMS` 根目录（与 `flash/`、`ports/` 同级）。
-3. 把合法取得的 `.swf` 放到 `EASYROMS/flash/`；多文件游戏放单独子文件夹，保留相邻资源，在 ES 里选主 SWF。
-4. 插卡开机，进入顶层 **Flash** 分类选游戏；游戏内按 **FN/Guide** 打开菜单。Esc 或 FN 退出菜单；设置改动回首页选「保存设置」再退出才写入本游戏。
-
-如果是一张尚未准备好的 ArkOS 卡，只需做一次系统登记：把 `jijibao-flash/` 放到 `/roms` 后执行一次 `jijibao-flash/install-arkos.sh`（会把 `/usr/local/bin/flash.sh` 备份为 `.orig` 并指向本启动器）；也可以在制卡阶段把顶层 Flash 命令指向 `python3 /roms/jijibao-flash/launch.py %ROM%`。本包不会覆盖 ES 其他系统、原游戏、存档或主题。
+1. 准备卡上已有顶层 Flash 系统、Ruffle Handheld `native_v020/ruffle-native.aarch64` 播放器、Python 3.7+、SDL2、SDL2_ttf 和系统 CJK 字体（ArkOS 自带 Noto/Droid；包内不带字体）。
+2. 解压后把 `gamesboom_flash/` 整个拖到 `EASYROMS` 根目录（与 `flash/`、`themes/` 同级）。已准备好的客户卡开机直接进顶层 **Flash** 分类即可。
+3. 未登记顶层 Flash 命令的普通 ArkOS 卡，执行一次 `gamesboom_flash/install-arkos.sh`（备份 `/usr/local/bin/flash.sh` 为 `.orig` 并指向本启动器）。本包不覆盖 ES 其他系统、游戏、存档或旧主题。
+4. 游戏放 `EASYROMS/flash/`；多文件游戏放独立子文件夹，保留相邻资源，在 ES 选主 SWF。首次进游戏时自动应用 Epic 主题、中文、Flash 海报和开机图服务。之后重启会轮换开机图。
 
 ### ROCKNIX（R36S / RK3326）
 
-发布包：`jijibao-flash-0.2.0-alpha.1-rocknix-r36s.zip`。
-
-ROCKNIX 的 ES 运行在 Sway/Wayland 下：把 `jijibao-flash/` 解压到 `/storage/roms/`，执行一次 `jijibao-flash/install-rocknix.sh`；脚本会备份现有 `es_systems.cfg`，仅在缺少时加入顶层 `Flash` 系统，并保留 Wayland 环境启动播放器。游戏放入 `/storage/roms/flash/`。同样依赖已安装的 Ruffle Handheld 原生播放器、Python 3.7+、SDL2/SDL2_ttf 和 CJK 字体。
+发布包：`gamesboom_flash-0.2.0-alpha.2-rocknix-r36s.zip`。解压 `gamesboom_flash/` 到 `/storage/roms/`，执行一次 `gamesboom_flash/install-rocknix.sh`；脚本备份现有 `es_systems.cfg` 并只在缺少时加入作用域内的顶层 `Flash` 系统。`launch.py` 检测 `/storage/` 时保留 Sway/Wayland 环境；游戏放 `/storage/roms/flash/`。ROCKNIX 的 Sway 实机、开机图服务与音频主控仍需真机验收，兼容表保持候选。
 
 ### 桌面 Linux / Windows / macOS
 
-桌面包保留可选的 Ruffle Desktop 前端：选择自己的 SWF 库和 Ruffle 可执行文件，开始前显示键位，关闭窗口退出，无响应时可停止。Linux 包已在 Xvfb 下用真实 Ruffle Desktop 0.6.0-stable 验证原创无声 SWF 渲染；Windows/macOS 包是可移植入口，未在对应系统执行。桌面版不提供掌机 FN 菜单、连发和校准。
+保留可选 Ruffle Desktop 桌面前端（选择本地 SWF 库与播放器，开始前提示键位，关闭窗口退出）。Linux 包在 Xvfb 用真实 Ruffle Desktop 0.6.0-stable 验证原创探针渲染；Windows/macOS 为未执行的可移植入口。桌面没有游戏内 FN 菜单/校准/连发。
 
 ## 数据、退出与卸载
 
-- 掌机数据目录：ROM 根目录的 `jijibao-flash-data/`；每个游戏按相对路径哈希隔离，内含 `profile`、`storage/`、`snapshots/`、`session.log`。不自动迁移旧 Ruffle Handheld 存档；改名/移动游戏会得到新 ID。
-- 退出：游戏中按 FN/Guide 打开菜单 → 退出游戏；或 Select+Start（长按组合由只读事件监听器作用于当前玩家 PID）；进程退出后回到 ES。
-- 卸载：先退出游戏，删除 `jijibao-flash/`；数据目录按需保留或先备份再删除。准备卡改过 `/usr/local/bin/flash.sh` 的，用备份的 `.orig` 恢复即可。不会删除 `flash/` 游戏、原 Ruffle Handheld、ES 其他内容。
-- 排错：`jijibao-flash-data/games/<id>/session.log` 记录本局启动/退出；`launcher-error.txt` 不存在则启动正常。抓日志前移除账号、存档和游戏文件。
-
-## 边界与诚实兼容
-
-- 不包含任何 SWF、BIOS、存档、字体、Ruffle 二进制或商业游戏；SWF/播放器须自备合法来源。本启动器不是 RetroArch core，也不是 Ruffle 官方发行版。
-- 0.2.0-alpha.1 的新 FN 覆盖层尚未在本机 R36S 上完成真机验收；兼容表把已有旧 Ruffle Handheld 实机启动记录与新版构建验证分开列。失败时请保留日志并在 Issue 模板填写机型、系统镜像、播放器版本和失败步骤。
-- 已移植 NGP 的 24 行映射/连发/指针/亮度/备份逻辑；不同控制器 GUID 可能需要通过 `JJF_GAME_CONTROLLER_CONFIG` 覆盖映射。ROCKNIX Wayland 实机、其他 RK3326 固件、Android/muOS/EmuELEC 尚未宣称支持。
+- 掌机数据目录：`<ROMROOT>/gamesboom_flash-data/`；每游戏按相对路径哈希隔离，内含 `profile`、`storage/`、`snapshots/`、`session.log`。
+- 退出：FN 菜单 → 退出游戏，或 Select+Start；进程退出后 ES 自动返回。
+- 卸载：退出游戏后删除 `gamesboom_flash/`；数据目录按需保留或备份后删除；用 `.orig` 恢复 `/usr/local/bin/flash.sh`（如改过）；`.gamesboom.bak` 可恢复 ES 配置；开机服务可用 `systemctl disable gamesboom-boot-art.service` 停用。
+- 不含任何 SWF、BIOS、存档、字体或 Ruffle 二进制；需自备合法内容。不是 Ruffle 官方/RetroArch 核心。新 FN 覆盖层、单箭头、音量 OSD、开机轮换和自动主题的 R36S 实机验收状态见 `compat/results.json`。

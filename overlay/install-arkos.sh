@@ -4,13 +4,13 @@
 set -eu
 ROOT=${1:-/roms}
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-mkdir -p "$ROOT/jijibao-flash"
-cp -a "$SRC/." "$ROOT/jijibao-flash/"
+mkdir -p "$ROOT/gamesboom_flash"
+cp -a "$SRC/." "$ROOT/gamesboom_flash/"
 if [ "$ROOT" != "/storage/roms" ]; then
   TMP=$(mktemp)
   cat >"$TMP" <<EOF
 #!/bin/bash
-exec python3 "$ROOT/jijibao-flash/launch.py" --rom-root "$ROOT" "\$1"
+exec python3 "$ROOT/gamesboom_flash/launch.py" --rom-root "$ROOT" "\$1"
 EOF
   chmod 755 "$TMP"
   if [ -w /usr/local/bin/flash.sh ]; then

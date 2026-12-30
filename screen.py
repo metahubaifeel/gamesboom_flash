@@ -38,7 +38,7 @@ class Screen:
 
     def open(self):
         if self.InitSubSystem(0x20)!=0: raise RuntimeError(self.error())
-        self.win=self.CreateWindow(b'Jijibao Flash',0x2fff0000,0x2fff0000,640,480,0x1001 if self.full else 4)
+        self.win=self.CreateWindow(b'Gamesboom Flash',0x2fff0000,0x2fff0000,640,480,0x1001 if self.full else 4)
         if not self.win or not self.surface: raise RuntimeError(self.error())
         self.prev=set(self.poll())
 

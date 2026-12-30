@@ -15,11 +15,11 @@ def main():
     bundled=list((Path(__file__).resolve().parent/'adapters').glob('*.json'))
     if len(bundled)==1: target=bundled[0].stem
     spec=get_adapter(target); settings=spec['state']/'desktop.json'; base_state=spec['state']
-    root=tk.Tk(); root.title('机机爆 · Jijibao Flash'); root.geometry('700x465'); root.minsize(560,430)
+    root=tk.Tk(); root.title('Gamesboom · Gamesboom Flash'); root.geometry('700x465'); root.minsize(560,430)
     cn=tk.BooleanVar(value=os.environ.get('LANG','').startswith('zh')); movie=[None]; active=[False]; closing=[False]; result=[]
     stop=threading.Event(); status=tk.StringVar(); hint=tk.StringVar()
     def tr(en,zh): return zh if cn.get() else en
-    def problem(ex): messagebox.showerror('Jijibao Flash',str(ex),parent=root)
+    def problem(ex): messagebox.showerror('Gamesboom Flash',str(ex),parent=root)
     try:
         if settings.is_file():
             cfg=read_json(settings); cn.set(cfg.get('zh',cn.get()))
@@ -33,7 +33,7 @@ def main():
         spec['state']=base_state/'libraries'/key
     update_state()
     frame=ttk.Frame(root,padding=20);frame.pack(fill='both',expand=True)
-    ttk.Label(frame,text='JIJIBAO  /  FLASH',font=('TkDefaultFont',19,'bold')).pack(anchor='w')
+    ttk.Label(frame,text='GAMESBOOM  /  FLASH',font=('TkDefaultFont',19,'bold')).pack(anchor='w')
     ttk.Label(frame,textvariable=hint,wraplength=590).pack(anchor='w',pady=8)
     bar=ttk.Frame(frame);bar.pack(fill='x'); buttons=[]
     def add(fn,en,zh):
@@ -87,7 +87,7 @@ def main():
             if closing[0]: root.destroy()
         poll()
     def request_stop():
-        if active[0] and messagebox.askyesno('Jijibao Flash',tr('Stop the player? Unsaved progress may be lost.','停止播放器？游戏尚未保存的进度可能丢失。'),parent=root): stop.set();return True
+        if active[0] and messagebox.askyesno('Gamesboom Flash',tr('Stop the player? Unsaved progress may be lost.','停止播放器？游戏尚未保存的进度可能丢失。'),parent=root): stop.set();return True
         return False
     def close():
         if not active[0]: root.destroy()

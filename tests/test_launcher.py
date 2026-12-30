@@ -108,21 +108,26 @@ class Fixture(unittest.TestCase):
             with ZipFile(a) as z:
                 self.assertIsNone(z.testzip())
                 names = set(z.namelist())
-                manifest = json.loads(z.read("jijibao-flash/BUILD.json"))
+                manifest = json.loads(z.read("gamesboom_flash/BUILD.json"))
                 self.assertFalse(manifest["emulator_included"])
-                self.assertEqual(set(manifest["files"]) | {"jijibao-flash/BUILD.json"}, names)
+                self.assertEqual(set(manifest["files"]) | {"gamesboom_flash/BUILD.json"}, names)
                 for name, digest in manifest["files"].items():
                     self.assertEqual(hashlib.sha256(z.read(name)).hexdigest(), digest, name)
                 self.assertFalse(any(n.lower().endswith((".swf", ".sol", ".sav")) for n in names), target)
                 if target in ("arkos", "arkos4clone", "rocknix-r36s"):
-                    self.assertIn("jijibao-flash/quick-menu.so", names)
-                    self.assertIn("jijibao-flash/launch.py", names)
+                    self.assertIn("gamesboom_flash/quick-menu.so", names)
+                    self.assertIn("gamesboom_flash/arrowcursor.so", names)
+                    self.assertIn("gamesboom_flash/launch.py", names)
+                    self.assertIn("gamesboom_flash/theme/epic/flash/theme.xml", names)
+                    self.assertIn("gamesboom_flash/boot/boot-01.bmp", names)
                     self.assertFalse(any(n.startswith("ports/") for n in names), "no Ports entry in top-level Flash package")
                     installer = "install-rocknix.sh" if target == "rocknix-r36s" else "install-arkos.sh"
-                    self.assertIn("jijibao-flash/" + installer, names)
+                    self.assertIn("gamesboom_flash/" + installer, names)
                 if target == "source":
-                    self.assertIn("jijibao-flash/overlay/quick-menu.c", names)
-                    self.assertIn("jijibao-flash/prebuilt/quick-menu.so", names)
+                    self.assertIn("gamesboom_flash/overlay/quick-menu.c", names)
+                    self.assertIn("gamesboom_flash/overlay/arrowcursor.c", names)
+                    self.assertIn("gamesboom_flash/prebuilt/quick-menu.so", names)
+                    self.assertIn("gamesboom_flash/prebuilt/arrowcursor.so", names)
 
     def test_prebuilt_overlay_abi_and_version_ceiling(self):
         so = ROOT / "prebuilt/quick-menu.so"
@@ -136,6 +141,48 @@ class Fixture(unittest.TestCase):
         self.assertTrue(all((int(a), int(b)) <= (2, 30) for a, b in versions), versions)
         dyn = subprocess.check_output(["readelf", "--dyn-syms", "-W", str(so)], text=True)
         self.assertNotIn("__isoc23_", dyn)
+        arrow = ROOT / "prebuilt/arrowcursor.so"
+        ah = subprocess.check_output(["readelf", "-h", str(arrow)], text=True)
+        self.assertIn("AArch64", ah)
+        av = subprocess.check_output(["readelf", "-V", str(arrow)], text=True)
+        versions = set(re.findall(r"GLIBC_(\d+)\.(\d+)", av))
+        self.assertTrue(all((int(a), int(b)) <= (2, 30) for a, b in versions), versions)
+
+    def test_branding_sets_epic_and_chinese_without_manual_edit(self):
+        theme = self.tmp / "themes/R36S-theme-epic"
+        (theme / "_art/controllers").mkdir(parents=True)
+        (theme / "_art/controllers/pc.png").write_bytes(b"pcart")
+        settings = self.tmp / "es_settings.cfg"
+        settings.write_text('<?xml version="1.0"?>\n<string name="ThemeSet" value="es-theme-nes-box" />\n')
+        env = dict(self.env)
+        env.update({"GAMESBOOM_BRANDING": "1", "GAMESBOOM_THEME_DIR": str(theme),
+                    "GAMESBOOM_ES_SETTINGS": str(settings)})
+        r = self.run_launch(self.movie, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        text = settings.read_text()
+        self.assertIn('name="ThemeSet" value="R36S-theme-epic"', text)
+        self.assertIn('name="Language" value="zh-CN"', text)
+        self.assertTrue((theme / "flash/theme.xml").is_file())
+        self.assertTrue((theme / "_art/posters/flash.jpg").is_file())
+        self.assertEqual((theme / "_art/controllers/flash.png").read_bytes(), b"pcart")
+        self.assertTrue((self.tmp / "es_settings.cfg.gamesboom.bak").is_file())
+
+    def test_boot_logo_rotates_in_order(self):
+        root = self.tmp / "card"
+        (root / "gamesboom_flash/boot").mkdir(parents=True)
+        (root / "gamesboom_flash/boot/boot-01.bmp").write_bytes(b"one")
+        (root / "gamesboom_flash/boot/boot-02.bmp").write_bytes(b"two")
+        bootdir = self.tmp / "boot"
+        bootdir.mkdir()
+        (bootdir / "logo.bmp").write_bytes(b"old")
+        env = dict(self.env)
+        env.update({"GAMESBOOM_ROM_ROOT": str(root), "GAMESBOOM_BOOTDIR": str(bootdir)})
+        subprocess.run(["bash", str(ROOT / "overlay/rotate-boot-logo.sh")], env=env, check=True)
+        self.assertEqual((bootdir / "logo.bmp").read_bytes(), b"one")
+        subprocess.run(["bash", str(ROOT / "overlay/rotate-boot-logo.sh")], env=env, check=True)
+        self.assertEqual((bootdir / "logo.bmp").read_bytes(), b"two")
+        subprocess.run(["bash", str(ROOT / "overlay/rotate-boot-logo.sh")], env=env, check=True)
+        self.assertEqual((bootdir / "logo.bmp").read_bytes(), b"one")
 
     def test_arkos_uninstall_preserves_other_card_files(self):
         archive = package("arkos4clone", self.tmp / "dist")
@@ -146,8 +193,8 @@ class Fixture(unittest.TestCase):
         (card / "ports" / "other.sh").write_text("#!/bin/sh\n")
         with ZipFile(archive) as z:
             z.extractall(card)
-        self.assertTrue((card / "jijibao-flash/quick-menu.so").is_file())
-        shutil.rmtree(card / "jijibao-flash")
+        self.assertTrue((card / "gamesboom_flash/quick-menu.so").is_file())
+        shutil.rmtree(card / "gamesboom_flash")
         self.assertEqual((card / "flash" / "my.swf").read_bytes(), probe())
         self.assertEqual((card / "ports" / "other.sh").read_text(), "#!/bin/sh\n")
 

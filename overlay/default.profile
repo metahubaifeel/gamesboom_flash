@@ -1,4 +1,4 @@
-# Jijibao Flash: per-game profile v1 (ArkOS / ArkOS4Clone / ROCKNIX)
+# Gamesboom Flash: per-game profile v1 (ArkOS / ArkOS4Clone / ROCKNIX)
 # Edit from the in-game FN menu; keys are saved per game.
 # Three actions per physical control may be combined with '+'.
 pointer_source=right_stick
