@@ -102,8 +102,8 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  KeyOwners here=cap_owners(caps[focus].vk,draft);
  snprintf(detail,sizeof(detail),"%s  ←  %s",label(caps[focus].vk,vlabel),here.count?here.list:TR("暂无绑定","No action"));
  ok=ok&&ui_text_fit(r,small,20,386,550,UI_ACCENT,detail);
- const char *note=TR("键帽右上角圆点 = 已有其它手柄键使用；+数字 表示组合动作",
-                     "Dot = shared with another control; +N means combined actions");
+ const char *note=TR("A 替换为所选键 · Y 追加组合动作 · 圆点 = 其它手柄键也在用",
+                     "A replaces · Y adds a combo · dot = shared with another control");
 #ifdef NGP_SESSION_MOUSE
  if(row==SELECT_ROW||row==START_ROW)note=TR("改绑后单放点按；Select + Start 仍直接退出游戏",
                                            "Custom tap fires on release; Select + Start still exits");
@@ -113,14 +113,16 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  ok=ok&&ui_text_fit(r,small,20,410,600,UI_MUTED,note);
  ui_round_rect(r,0,430,640,1,0,UI_STROKE);
  const SDL_Color key=UI_ACCENT,lab=UI_TEXT2;
- int x=20;
- ok=ok&&text(r,small,x,442,key,"A");x+=tw(small,"A")+5;
- ok=ok&&text(r,small,x,442,lab,TR("添加","Add"));x+=tw(small,TR("添加","Add"))+16;
- ok=ok&&text(r,small,x,442,key,"X");x+=tw(small,"X")+5;
- ok=ok&&text(r,small,x,442,lab,TR("移除","Remove"));x+=tw(small,TR("移除","Remove"))+16;
- ok=ok&&text(r,small,x,442,key,"B");x+=tw(small,"B")+5;
- ok=ok&&text(r,small,x,442,lab,TR("选完返回","Done"));x+=tw(small,TR("选完返回","Done"))+16;
- ok=ok&&text(r,small,x,442,UI_MUTED,TR("M 丢弃修改","M discard"));
+ int x=18;
+ ok=ok&&text(r,small,x,442,key,"A");x+=tw(small,"A")+4;
+ ok=ok&&text(r,small,x,442,lab,TR("设定","Set"));x+=tw(small,TR("设定","Set"))+11;
+ ok=ok&&text(r,small,x,442,key,"X");x+=tw(small,"X")+4;
+ ok=ok&&text(r,small,x,442,lab,TR("移除","Remove"));x+=tw(small,TR("移除","Remove"))+11;
+ ok=ok&&text(r,small,x,442,key,"Y");x+=tw(small,"Y")+4;
+ ok=ok&&text(r,small,x,442,lab,TR("组合","Add"));x+=tw(small,TR("组合","Add"))+11;
+ ok=ok&&text(r,small,x,442,key,"B");x+=tw(small,"B")+4;
+ ok=ok&&text(r,small,x,442,lab,TR("完成","Done"));x+=tw(small,TR("完成","Done"))+11;
+ ok=ok&&text(r,small,x,442,UI_MUTED,TR("M 丢弃","M discard"));
  if(ok)SDL_RenderPresent(r);
  return ok;
 }

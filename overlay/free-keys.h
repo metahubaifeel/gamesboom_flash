@@ -80,6 +80,10 @@ static unsigned read_turbo(void){
  fclose(f);return mask|((mask&latch)<<SELECT_ROW);
 }
 #endif
+/* Direction rows represent one physical direction, not a 3-key macro.
+ * Older saves could accumulate arrow+W/A/S/D: keep the last chosen key so a
+ * remap replaces the old direction and takes effect immediately. */
+static int direction_action(int v){while(v>255)v>>=8;return v&255;}
 static bool free_profile(void){
  static bool ready=false;if(ready)return true;
  const char *path=getenv("RUFFLE_PROFILE"); FILE *f=path?fopen(path,"r"):NULL;if(!f)return false;
@@ -93,7 +97,10 @@ static bool free_profile(void){
 #ifdef NGP_SESSION_MOUSE
       if((i==SELECT_ROW || i==START_ROW) && val==NATIVE_SYSTEM)ok=true;
 #endif
-      if(ok && !(mask&(1<<i))){t[i]=val;mask|=1<<i;}else {fclose(f);return false;}
+      if(ok && !(mask&(1<<i))){
+        if(i>=PAD_ROW && val>255)val=direction_action(val);
+        t[i]=val;mask|=1<<i;
+      }else {fclose(f);return false;}
     }
  }
  fclose(f);if(mask!=(1<<NKEY)-1)return false;

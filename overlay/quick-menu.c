@@ -1426,7 +1426,11 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
 #endif
             if(page==KEYBOARD){
 #ifdef NGP_SESSION_MOUSE
-                if(b==slots[0] || b==slots[2])draft[row]=edit_member(draft[row],caps[focus].vk,b==slots[2]);
+                if(b==slots[0]){ /* A: replace with the highlighted key (intuitive remap) */
+                    if(available(row,caps[focus].vk))draft[row]=caps[focus].vk;
+                }
+                else if(b==slots[2])draft[row]=edit_member(draft[row],caps[focus].vk,true);
+                else if(b==slots[3])draft[row]=edit_member(draft[row],caps[focus].vk,false);
 #else
                 if(b==slots[0]){draft[row]=caps[focus].vk;page=BINDINGS;}
 #endif
