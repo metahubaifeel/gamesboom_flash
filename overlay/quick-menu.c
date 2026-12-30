@@ -387,13 +387,44 @@ static TTF_Font *open_ui_font(int px){
     for(int i=0;paths[i];i++){TTF_Font *f=TTF_OpenFont(paths[i],px);if(f)return f;}
     return NULL;
 }
+/* Small texture cache: the stick test page redraws live values while the
+ * static labels stay identical. Reusing textures cuts RK3326 frame cost. */
+#define T_CACHE 192
+typedef struct { TTF_Font *font; SDL_Color col; char s[96]; SDL_Texture *tex; int w,h; Uint32 used; } UiTextCache;
+static UiTextCache text_cache[T_CACHE];
+static Uint32 text_cache_clock;
+static void text_cache_clear(void){
+    for(int i=0;i<T_CACHE;i++){if(text_cache[i].tex)SDL_DestroyTexture(text_cache[i].tex);text_cache[i].tex=NULL;text_cache[i].s[0]=0;}
+    text_cache_clock=0;
+}
 static bool text(SDL_Renderer *r,TTF_Font *font,int x,int y,SDL_Color col,const char *s){
     if(!s||!*s)return true;
-    SDL_Surface *surf=TTF_RenderUTF8_Blended(font,s,col);if(!surf){fprintf(stderr,"[ui] text render failed: %s\n",s);return false;}
-    SDL_Rect rect={ui_px(x),ui_px(y),surf->w,surf->h}; SDL_Texture *t=SDL_CreateTextureFromSurface(r,surf);SDL_FreeSurface(surf);
-    if(!t)return false;
-    SDL_SetTextureAlphaMod(t,(Uint8)ui_alpha);
-    int rc=SDL_RenderCopy(r,t,NULL,&rect);SDL_DestroyTexture(t);return rc==0;
+    if(ui_alpha!=255 || strlen(s)>=sizeof(text_cache[0].s)){
+        SDL_Surface *surf=TTF_RenderUTF8_Blended(font,s,col);if(!surf)return false;
+        SDL_Rect rect={ui_px(x),ui_px(y),surf->w,surf->h};SDL_Texture *t=SDL_CreateTextureFromSurface(r,surf);SDL_FreeSurface(surf);
+        if(!t)return false;SDL_SetTextureAlphaMod(t,(Uint8)ui_alpha);
+        int rc=SDL_RenderCopy(r,t,NULL,&rect);SDL_DestroyTexture(t);return rc==0;
+    }
+    int slot=-1;Uint32 oldest=0xffffffffu;
+    for(int i=0;i<T_CACHE;i++){
+        UiTextCache *c=&text_cache[i];
+        if(c->tex && c->font==font && c->col.r==col.r && c->col.g==col.g && c->col.b==col.b && !strcmp(c->s,s)){
+            c->used=++text_cache_clock;
+            SDL_Rect rect={ui_px(x),ui_px(y),c->w,c->h};
+            return SDL_RenderCopy(r,c->tex,NULL,&rect)==0;
+        }
+        if(!c->tex){if(slot<0)slot=i;}
+        else if(c->tex && c->used<oldest && (slot<0 || text_cache[slot].tex)){oldest=c->used;slot=i;}
+    }
+    if(slot<0)slot=0;
+    UiTextCache *c=&text_cache[slot];
+    if(c->tex){SDL_DestroyTexture(c->tex);c->tex=NULL;}
+    SDL_Surface *surf=TTF_RenderUTF8_Blended(font,s,col);if(!surf)return false;
+    SDL_Texture *tex=SDL_CreateTextureFromSurface(r,surf);if(!tex){SDL_FreeSurface(surf);return false;}
+    c->font=font;c->col=col;snprintf(c->s,sizeof(c->s),"%s",s);c->tex=tex;c->w=surf->w;c->h=surf->h;c->used=++text_cache_clock;
+    SDL_FreeSurface(surf);
+    SDL_Rect rect={ui_px(x),ui_px(y),c->w,c->h};
+    return SDL_RenderCopy(r,tex,NULL,&rect)==0;
 }
 #include "menu-theme.h"
 
@@ -951,17 +982,18 @@ static bool paint_bindings(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,c
     ok=ok&&ui_text_fit(r,f,400,156,208,UI_TEXT,ui_name(row));
     char cur[64];const char *lab=label(draft[row],cur);
     char piece[64];ui_shorten(lab,piece,sizeof(piece),ui_en?14:7);
-    ok=ok&&ui_keycap(r,f,400,196,208,40,piece,false);
-    ok=ok&&text(r,small,400,250,UI_MUTED,TR("按 A 打开键盘/动作选择","A opens the key picker"));
+    ok=ok&&ui_keycap(r,f,400,194,208,38,piece,false);
+    ok=ok&&ui_text_fit(r,small,400,238,208,UI_TEXT2,TR("J/K/U 是发给游戏的键盘键","J/K/U = keys sent to game"));
+    ok=ok&&ui_text_fit(r,small,400,258,208,UI_MUTED,TR("不是文字识别；A 打开选择","Not OCR; A opens picker"));
 #ifdef NGP_SESSION_MOUSE
     if(row<SELECT_ROW){
         const char *tm=!(turbo_draft&(1u<<row))?TR("关闭","Off"):(turbo_draft&(1u<<(row+SELECT_ROW)))?TR("点按开关","Latch"):TR("按住","Hold");
-        ok=ok&&text(r,small,400,274,UI_MUTED,TR("连发模式","Turbo"));
-        ok=ok&&ui_text_fit(r,small,470,274,140,UI_ACCENT2,tm);
+        ok=ok&&text(r,small,400,282,UI_MUTED,TR("连发模式","Turbo"));
+        ok=ok&&ui_text_fit(r,small,466,282,146,UI_ACCENT2,tm);
     }
-    if(pointer_owns_row(row,draft_src))ok=ok&&ui_text_fit(r,small,400,300,204,UI_WARN,TR("此方向正控制鼠标指针","This group drives the pointer"));
+    if(pointer_owns_row(row,draft_src))ok=ok&&ui_text_fit(r,small,400,304,204,UI_WARN,TR("此方向正控制鼠标指针","This group drives the pointer"));
 #endif
-    ok=ok&&ui_text_fit(r,small,400,324,204,UI_MUTED,TR("修改后回首页保存","Save from Home to keep changes"));
+    ok=ok&&ui_text_fit(r,small,400,330,204,UI_MUTED,TR("修改后回首页保存","Save from Home"));
     ok=ok&&paint_status_line(r,small,status);
     const char *keys[]={"A","Y","X","B"};const char *labs[]={TR("编辑","Edit"),TR("连发","Turbo"),TR("默认","Defaults"),TR("返回","Back")};
     paint_footer(r,small,keys,labs,4);
@@ -1287,7 +1319,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
     ui_density=width/640.f < height/480.f ? width/640.f : height/480.f;
     SDL_Rect view={(width-ui_px(640))/2,(height-ui_px(480))/2,ui_px(640),ui_px(480)};
     fprintf(stderr,"[quick-menu] drawable=%dx%d font=%d\n",width,height,ui_px(22));
-    menu_bg=NULL;
+    menu_bg=NULL;text_cache_clear();
     if(SDL_RenderSetViewport(r,&view)!=0 || !(ttf=(TTF_Init()==0)) ||
        !(font=open_ui_font(ui_px(22))) ||
 #ifdef NGP_FREE_KEYS
@@ -1342,7 +1374,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
             test_move_pointer();
             Uint32 now=SDL_GetTicks();
             static Uint32 last_test_draw;
-            if(now-last_test_draw>=30){
+            if(now-last_test_draw>=50){
                 const char *st=dirty_layout(draft)?TR("有未保存修改 · 回首页保存才生效","Unsaved changes · save from Home to apply"):TR("当前生效的键位","Active layout");
                 if(!show_page(r,font,small,STICK_TEST,0,draft,st,false))break;
                 last_test_draw=now;
@@ -1526,6 +1558,8 @@ done:
 #ifdef NGP_FREE_KEYS
     if(small)TTF_CloseFont(small);
 #endif
+    /* Text textures die with TTF/renderer: clear cache first. */
+    text_cache_clear();
     /* TTF_CloseFont must run before TTF_Quit; closing a mixed font after
      * TTF_Quit crashed the player when the menu resumed. */
     if(ui_large && ui_large!=font)TTF_CloseFont(ui_large);

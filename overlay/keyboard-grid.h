@@ -63,7 +63,7 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  char title[160],cur[64];
  snprintf(title,sizeof(title),"%s  →  %s",ui_name(row),label(vk,cur));
  ok=ok&&ui_text_fit(r,f,20,66,590,UI_TEXT,title);
- ok=ok&&text(r,small,20,96,UI_MUTED,TR("选择这个手柄键要发送的键盘键 / 鼠标动作","Pick the keyboard key or mouse action this control sends"));
+ ok=ok&&ui_text_fit(r,small,20,96,600,UI_MUTED,TR("选择要发送给 Flash 游戏的键盘键 / 鼠标动作（字母不是文字识别）","Pick the keyboard key or mouse action sent to the Flash game (not OCR)"));
  ui_panel(r,16,120,608,258,16,UI_SURFACE,UI_STROKE);
  int top=130;
  for(int i=0;i<NCAPS;i++){
@@ -71,15 +71,20 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
 #ifdef NGP_SESSION_MOUSE
     if(c->vk==NATIVE_SYSTEM && !enabled)continue;
 #endif
+    /* Hide rarely used function keys unless this control already uses one;
+     * the picker stays a clean gamepad-to-keyboard reference. */
+    if(c->vk==9 || c->vk==16 || c->vk==17){
+        bool used=false;for(int q=0;q<NKEY;q++)if(((draft[q]&0xff)==c->vk)||(((draft[q]>>8)&0xff)==c->vk)||(((draft[q]>>16)&0xff)==c->vk))used=true;
+        if(!used)continue;
+    }
     KeyOwners o=cap_owners(c->vk,draft);int width=c->width*56-4;
     char lab[64];const char *raw=label(c->vk,lab);
     const char *lbl=raw;char shortlbl[32];
-    if(!strcmp(lab,"鼠标左键"))lbl=TR("左键","LMB");
-    else if(!strcmp(lab,"鼠标右键"))lbl=TR("右键","RMB");
-    else if(!strcmp(lab,"原生默认"))lbl=TR("原生","Native");
-    else if(!strcmp(lab,"未绑定"))lbl=TR("空","None");
+    if(c->vk==MOUSE_LEFT_ACTION)lbl=TR("左键","LMB");
+    else if(c->vk==MOUSE_RIGHT_ACTION)lbl=TR("右键","RMB");
     else if(c->vk==NATIVE_SYSTEM)lbl=TR("原生","Native");
-    if(strlen(lbl)>9 && c->width<=2){snprintf(shortlbl,sizeof(shortlbl),"%s",ui_en?"Mouse":"鼠标");lbl=shortlbl;}
+    else if(c->vk==0)lbl=TR("空","None");
+    (void)shortlbl;
     TTF_Font *kf=(strlen(lbl)<=1)?f:small;
     if(i==focus){
         ui_round_rect(r,x-1,y-1,width+2,38,9,UI_ACCENT);
