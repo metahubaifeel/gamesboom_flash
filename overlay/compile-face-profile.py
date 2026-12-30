@@ -56,7 +56,7 @@ def compile_profile(text, *, r1_trial=False, free_keys=False):
         elif free_keys and key in values and raw in mouse:
             values[key] = mouse[raw]
         elif free_keys and key in values and '+' in raw:
-            tokens = raw.split('+'); actions = [(key_tokens | mouse).get(t) for t in tokens]
+            tokens = raw.split('+'); merged = dict(key_tokens); merged.update(mouse); actions = [merged.get(t) for t in tokens]
             if not 2 <= len(tokens) <= 3 or not all(actions) or len(set(actions)) != len(tokens):
                 raise ValueError(f'unsupported combination: {line!r}')
             values[key] = sum(k << (8*i) for i, k in enumerate(actions))

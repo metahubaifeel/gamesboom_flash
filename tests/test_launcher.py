@@ -62,6 +62,14 @@ class Fixture(unittest.TestCase):
         self.assertEqual(vals["l2_vk"], "241")
         self.assertEqual(vals["r2_vk"], "242")
         self.assertIn('"dpad-up": 38', ron.read_text())
+        # Combined action from the in-game menu (uses Python-3.7-safe dict merge)
+        prof = self.tmp / "combo.profile"
+        prof.write_text("south=74+mouse_left\npointer_source=right_stick\n")
+        with out.open("wb") as f:
+            subprocess.run([sys.executable, str(ROOT / "overlay/compile-face-profile.py"),
+                            "--free-keys", str(prof), str(ron)], stdout=f, check=True)
+        vals = dict(line.split("=", 1) for line in out.read_text().splitlines())
+        self.assertEqual(vals["south"], str(74 | (241 << 8)))
 
     def test_launch_creates_isolated_state_and_applies_pending_restore(self):
         r = self.run_launch(self.movie)

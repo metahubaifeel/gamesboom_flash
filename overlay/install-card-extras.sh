@@ -75,6 +75,6 @@ if line not in s:
     os.replace(tmp,p)
 ARKSVC
     fi
-    "$HERE/rotate-boot-logo.sh" || true
+    if [ -w /boot/logo.bmp ]; then "$HERE/rotate-boot-logo.sh" || true; fi
 fi
 exit 0

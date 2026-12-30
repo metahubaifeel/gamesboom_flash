@@ -1,6 +1,6 @@
 # Gamesboom Flash · gamesboom_flash
 
-**0.2.0-alpha.3** · [English](README.en.md) · [兼容记录](compat/results.json) · [验收表](docs/acceptance.md) · [适配器](docs/adapter.md) · [许可](THIRD_PARTY.md)
+**0.2.0-alpha.4** · [English](README.en.md) · [兼容记录](compat/results.json) · [验收表](docs/acceptance.md) · [适配器](docs/adapter.md) · [许可](THIRD_PARTY.md)
 
 把本地 `.swf` 放进卡的 `flash/` 文件夹，在 EmulationStation 的**顶层 Flash 分类**里选中游戏。游戏中按 **FN / Guide 键**打开 Gamesboom 覆盖菜单。不再使用 Ports 入口，也不再要求手动编辑主题或语言。
 
@@ -37,7 +37,7 @@
 
 ### ArkOS / ArkOS4Clone（R36S / RK3326）
 
-发布包：`gamesboom_flash-0.2.0-alpha.3-arkos4clone.zip`（`arkos` 内容相同）。
+发布包：`gamesboom_flash-0.2.0-alpha.4-arkos4clone.zip`（`arkos` 内容相同）。
 
 1. 准备卡上已有顶层 Flash 系统、Ruffle Handheld `native_v020/ruffle-native.aarch64` 播放器、Python 3.7+、SDL2、SDL2_ttf 和系统 CJK 字体（ArkOS 自带 Noto/Droid；包内不带字体）。
 2. 解压后把 `gamesboom_flash/` 整个拖到 `EASYROMS` 根目录（与 `flash/`、`themes/` 同级）。已准备好的客户卡开机直接进顶层 **Flash** 分类即可。
@@ -46,7 +46,7 @@
 
 ### ROCKNIX（R36S / RK3326）
 
-发布包：`gamesboom_flash-0.2.0-alpha.3-rocknix-r36s.zip`。解压 `gamesboom_flash/` 到 `/storage/roms/`，执行一次 `gamesboom_flash/install-rocknix.sh`；脚本备份现有 `es_systems.cfg` 并只在缺少时加入作用域内的顶层 `Flash` 系统。`launch.py` 检测 `/storage/` 时保留 Sway/Wayland 环境；游戏放 `/storage/roms/flash/`。ROCKNIX 的 Sway 实机、开机图服务与音频主控仍需真机验收，兼容表保持候选。
+发布包：`gamesboom_flash-0.2.0-alpha.4-rocknix-r36s.zip`。解压 `gamesboom_flash/` 到 `/storage/roms/`，执行一次 `gamesboom_flash/install-rocknix.sh`；脚本备份现有 `es_systems.cfg` 并只在缺少时加入作用域内的顶层 `Flash` 系统。`launch.py` 检测 `/storage/` 时保留 Sway/Wayland 环境；游戏放 `/storage/roms/flash/`。ROCKNIX 的 Sway 实机、开机图服务与音频主控仍需真机验收，兼容表保持候选。
 
 ### 桌面 Linux / Windows / macOS
 
