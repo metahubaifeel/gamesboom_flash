@@ -906,6 +906,9 @@ static bool paint_home_deck(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,
         }
         ok=ok&&ui_text_fit(r,small,272,320,336,UI_MUTED,d1);
         ok=ok&&ui_text_fit(r,small,272,342,336,UI_MUTED,d2);
+        const char *mv=draft_src==PTR_LEFT?TR("左摇杆移动","Left stick moves"):draft_src==PTR_RIGHT?TR("右摇杆移动","Right stick moves"):draft_src==PTR_DPAD?TR("十字键移动","D-pad moves"):TR("不移动指针","Pointer off");
+        char chint[128];snprintf(chint,sizeof(chint),TR("%s · L2 左键 · R2 右键","%s · L2 click · R2 right"),mv);
+        ok=ok&&ui_text_fit(r,small,272,368,336,UI_ACCENT2,chint);
     }else if(row==HOME_BIND){
         const char *face[4]={"A","B","X","Y"};
         for(int i=0;i<4;i++){
@@ -1019,6 +1022,8 @@ static bool paint_pointer(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,co
         if(sel)ui_disc(r,rx,ry,4,UI_ACCENT);
         if(i==mouse_src)ok=ok&&ui_pill(r,small,x+16,y+80,20,TR("当前生效","Active"),UI_SURFACE3,UI_ACCENT2);
     }
+    ok=ok&&ui_text_fit(r,small,20,366,600,UI_TEXT2,TR("移动：所选来源 · 点击：L2 左键 / R2 右键","Move: chosen source · Click: L2 left / R2 right"));
+    ok=ok&&ui_text_fit(r,small,20,386,600,UI_MUTED,TR("A/B/X/Y 仍然是键盘按键，不是鼠标点击","A/B/X/Y remain keyboard keys, not mouse clicks"));
     ok=ok&&paint_status_line(r,small,status);
     const char *keys[]={"A","B","FN"};const char *labs[]={TR("选择","Select"),TR("返回","Back"),TR("关闭","Close")};
     paint_footer(r,small,keys,labs,3);
@@ -1262,8 +1267,8 @@ static void test_move_pointer(void){
     if(mag<=stick_deadzone)return;
     float out=powf((mag-stick_deadzone)/(1.0f-stick_deadzone),stick_curve);
     nx=nx*out/mag;ny=ny*out/mag;
-    test_x=clampf(test_x+640.0f*0.00072f*dt*nx,0,639);
-    test_y=clampf(test_y+640.0f*0.00072f*dt*ny,0,479);
+    test_x=clampf(test_x+640.0f*0.00050f*dt*nx,0,639);
+    test_y=clampf(test_y+640.0f*0.00050f*dt*ny,0,479);
 }
 static bool guide_held;
 static int modal(SDL_Event *out,SDL_JoystickID joy){
