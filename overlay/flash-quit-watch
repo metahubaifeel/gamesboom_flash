@@ -20,8 +20,10 @@ import sys
 import time
 
 EV_KEY = 1
-SELECT_DEFAULT = 314
-START_DEFAULT = 315
+SELECT_DEFAULT = 704
+START_DEFAULT = 705
+SELECT_LEGACY = 314
+START_LEGACY = 315
 LOG = "/tmp/flash-quit-watch.log"
 
 
@@ -128,7 +130,7 @@ def main():
                     held.add(code)
                 elif val == 0:
                     held.discard(code)
-                if args.select in held and args.start in held:
+                if (args.select in held or SELECT_LEGACY in held) and (args.start in held or START_LEGACY in held):
                     log(f"combo seen; SIGTERM {pid}")
                     try:
                         os.kill(pid, signal.SIGTERM)

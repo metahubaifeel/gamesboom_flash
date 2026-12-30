@@ -53,6 +53,36 @@ if s2!=s:
     os.replace(tmp,p)
 PY
 fi
+# OOM protection for 1GB RK3326 units running ES + Ruffle together.
+if [ "$(id -u)" = 0 ] && [ "$ROOT" = "/roms" ]; then
+    if [ -f /etc/rc.local ] && ! grep -q 'gamesboom zram and swap' /etc/rc.local; then
+        [ -f /etc/rc.local.gamesboom.bak ] || cp -a /etc/rc.local /etc/rc.local.gamesboom.bak
+        python3 - <<'SWAPRC'
+p='/etc/rc.local';s=open(p).read()
+block='# gamesboom zram and swap\nif [ -e /dev/zram0 ] && [ "$(cat /sys/block/zram0/disksize 2>/dev/null)" = 0 ]; then echo lzo > /sys/block/zram0/comp_algorithm 2>/dev/null || true; echo 536870912 > /sys/block/zram0/disksize; mkswap /dev/zram0 >/dev/null; swapon -p 100 /dev/zram0; fi\n[ -f /swapfile ] && swapon -p 10 /swapfile 2>/dev/null || true\n'
+if 'exit 0' in s: s=s.replace('exit 0',block+'\nexit 0',1)
+else: s=s.rstrip()+'\n'+block
+open(p,'w').write(s)
+SWAPRC
+    fi
+    if [ ! -f /swapfile ]; then
+        (fallocate -l 536870912 /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=512 status=none) || true
+        chmod 600 /swapfile 2>/dev/null || true
+        mkswap /swapfile >/dev/null 2>&1 || true
+    fi
+    if ! grep -q '^/swapfile ' /etc/fstab 2>/dev/null; then
+        [ -f /etc/fstab.gamesboom.bak ] || cp -a /etc/fstab /etc/fstab.gamesboom.bak 2>/dev/null || true
+        echo '/swapfile none swap sw,pri=10 0 0' >> /etc/fstab
+    fi
+    if [ -e /dev/zram0 ] && [ "$(cat /sys/block/zram0/disksize 2>/dev/null || echo 0)" = 0 ]; then
+        echo lzo > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+        echo 536870912 > /sys/block/zram0/disksize
+        mkswap /dev/zram0 >/dev/null 2>&1 || true
+        swapon -p 100 /dev/zram0 2>/dev/null || true
+    fi
+    [ -f /swapfile ] && swapon -p 10 /swapfile 2>/dev/null || true
+fi
+
 # ArkOS/ArkOS4Clone boot logo rotation: hook ExecStartPre into the existing
 # emulationstation.service (no new enable symlink needed; directory is writable).
 if [ "$ROOT" = "/roms" ] && [ -d "$HERE/boot" ]; then
