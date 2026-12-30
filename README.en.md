@@ -28,3 +28,7 @@ State lives in `<ROMROOT>/gamesboom_flash-data/` (profile, storage, snapshots, s
 ## Performance
 
 See [docs/performance.md](docs/performance.md): persistent 512 MB zram + 512 MB swap, allocator trimming, Cortex-A35 `-O3` builds, and Arm profiling tools entry point.
+
+## User manual
+
+Chinese installation and usage manual with screenshots: [docs/manual/manual.md](docs/manual/manual.md) (PDF/HTML under `docs/manual/`).

@@ -1,6 +1,6 @@
 # Gamesboom Flash · gamesboom_flash
 
-**0.2.0-alpha.6** · [English](README.en.md) · [兼容记录](compat/results.json) · [验收表](docs/acceptance.md) · [适配器](docs/adapter.md) · [许可](THIRD_PARTY.md) · [性能笔记](docs/performance.md)
+**0.2.0-alpha.6** · [English](README.en.md) · [兼容记录](compat/results.json) · [验收表](docs/acceptance.md) · [适配器](docs/adapter.md) · [许可](THIRD_PARTY.md) · [性能笔记](docs/performance.md) · [安装与使用手册](docs/manual/manual.md)
 
 把本地 `.swf` 放进卡的 `flash/` 文件夹，在 EmulationStation 的**顶层 Flash 分类**里选中游戏。游戏中按 **FN / Guide 键**打开 Gamesboom 覆盖菜单。不再使用 Ports 入口，也不再要求手动编辑主题或语言。
 
