@@ -29,7 +29,7 @@ static bool mouse_move(SDL_Event *e){
     nx=nx*out/mag;ny=ny*out/mag;
     if(!nx&&!ny)return false;
     SDL_Window *w=SDL_GL_GetCurrentWindow();int width,height;SDL_GetWindowSize(w,&width,&height);if(width<1||height<1)return false;
-    int oldx=(int)mx,oldy=(int)my;mx+=width*.00050f*dt*nx;my+=width*.00050f*dt*ny;
+    int oldx=(int)mx,oldy=(int)my;mx+=width*.00022f*dt*nx;my+=width*.00022f*dt*ny;
     if(mx<0)mx=0;if(mx>width-1)mx=width-1;if(my<0)my=0;if(my>height-1)my=height-1;if((int)mx==oldx&&(int)my==oldy)return false;
     SDL_WarpMouseInWindow(w,(int)mx,(int)my);SDL_zero(*e);e->type=SDL_MOUSEMOTION;e->motion.timestamp=now;e->motion.windowID=SDL_GetWindowID(w);e->motion.x=(int)mx;e->motion.y=(int)my;e->motion.xrel=(int)mx-oldx;e->motion.yrel=(int)my-oldy;e->motion.state=click_mask;return true;
 }

@@ -1271,8 +1271,8 @@ static void test_move_pointer(void){
     if(mag<=stick_deadzone)return;
     float out=powf((mag-stick_deadzone)/(1.0f-stick_deadzone),stick_curve);
     nx=nx*out/mag;ny=ny*out/mag;
-    test_x=clampf(test_x+640.0f*0.00050f*dt*nx,0,639);
-    test_y=clampf(test_y+640.0f*0.00050f*dt*ny,0,479);
+    test_x=clampf(test_x+640.0f*0.00022f*dt*nx,0,639);
+    test_y=clampf(test_y+640.0f*0.00022f*dt*ny,0,479);
 }
 static bool guide_held;
 static int modal(SDL_Event *out,SDL_JoystickID joy){
