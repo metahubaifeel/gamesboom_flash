@@ -16,7 +16,7 @@ int main(int argc,char **argv){
     int draft[NKEY];memcpy(draft,standard_free,sizeof(draft));draft[0]='J'|(MOUSE_LEFT_ACTION<<8);draft[6]='J';draft[7]=' ';draft[9]=0;draft[10]=NATIVE_SYSTEM;draft[11]=NATIVE_SYSTEM;
     memcpy(idx,draft,sizeof(idx));draft[3]='I';draft[1]='K';
     mouse_src=draft_src=PTR_RIGHT;
-    raw_left.x=-9000; raw_left.y=12000; raw_right.x=16000; raw_right.y=-7000; test_x=520; test_y=350; click_count=3; test_pressed[slots[0]]=true; test_pressed[slots[6]]=true;
+    raw_left.x=-9000; raw_left.y=12000; raw_right.x=16000; raw_right.y=-7000; test_x=520; test_y=328; click_count=3; test_pressed[slots[0]]=true; test_pressed[slots[6]]=true;
     char name[64];
     assert(show_page(r,f,small,HOME,0,draft,"有未保存修改 · 保存后生效",true));
     snprintf(name,sizeof(name),"%s/home.bmp",argv[2]);SDL_SaveBMP(out,name);

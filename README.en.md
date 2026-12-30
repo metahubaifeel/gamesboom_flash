@@ -1,6 +1,6 @@
 # Gamesboom Flash · gamesboom_flash
 
-**0.2.0-alpha.5** · [中文](README.md) · [Compatibility](compat/results.json) · [Acceptance](docs/acceptance.md) · [Licenses](THIRD_PARTY.md)
+**0.2.0-alpha.6** · [中文](README.md) · [Compatibility](compat/results.json) · [Acceptance](docs/acceptance.md) · [Licenses](THIRD_PARTY.md)
 
 Put local `.swf` files in the card's `flash/` folder and open them from the **top-level Flash system** in EmulationStation. Press **FN / Guide** during play for the Gamesboom overlay. No Ports entry and no manual theme/language editing.
 
@@ -17,10 +17,14 @@ Put local `.swf` files in the card's `flash/` folder and open them from the **to
 
 ## Install
 
-- **ArkOS / ArkOS4Clone (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.5-arkos4clone.zip` (arkos archive identical). Requires the stock top-level Flash system, installed Ruffle Handheld `native_v020/ruffle-native.aarch64`, Python 3.7+, SDL2, SDL2_ttf and a system CJK font. Extract `gamesboom_flash/` into the EASYROMS root; prepared cards just reboot and open the top-level Flash category. On a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once (backs up `/usr/local/bin/flash.sh`). Put SWFs in `flash/`; multifile games in their own folder.
-- **ROCKNIX (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.5-rocknix-r36s.zip`; extract under `/storage/roms/` and run `install-rocknix.sh` once. Wayland/Sway environment is preserved; ROCKNIX hardware, boot service and mixer remain candidate.
+- **ArkOS / ArkOS4Clone (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.6-arkos4clone.zip` (arkos archive identical). Requires the stock top-level Flash system, installed Ruffle Handheld `native_v020/ruffle-native.aarch64`, Python 3.7+, SDL2, SDL2_ttf and a system CJK font. Extract `gamesboom_flash/` into the EASYROMS root; prepared cards just reboot and open the top-level Flash category. On a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once (backs up `/usr/local/bin/flash.sh`). Put SWFs in `flash/`; multifile games in their own folder.
+- **ROCKNIX (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.6-rocknix-r36s.zip`; extract under `/storage/roms/` and run `install-rocknix.sh` once. Wayland/Sway environment is preserved; ROCKNIX hardware, boot service and mixer remain candidate.
 - **Desktop Linux/Windows/macOS**: retained optional Ruffle Desktop frontend; Linux offscreen probe tested, Windows/macOS portable entries not executed. No in-game overlay there.
 
 ## Data & removal
 
 State lives in `<ROMROOT>/gamesboom_flash-data/` (profile, storage, snapshots, session.log). Exit via FN menu or Select+Start (signals only the launched PID). Remove `gamesboom_flash/` and optionally its data folder; restore `.orig` wrapper and `.gamesboom.bak` settings if needed; disable the boot service with `systemctl disable gamesboom-boot-art.service`. No SWF/BIOS/save/font/Ruffle binary is bundled. See `compat/results.json` for separately recorded old-base hardware launch evidence and new build checks.
+
+## Performance
+
+See [docs/performance.md](docs/performance.md): persistent 512 MB zram + 512 MB swap, allocator trimming, Cortex-A35 `-O3` builds, and Arm profiling tools entry point.

@@ -4,7 +4,7 @@
     "adapter": "arkos4clone",
     "system": "ArkOS4Clone 20261008 (glibc 2.30, Python 3.7, SDL2 2.32, libSDL2_ttf 2.0.14)",
     "frontend": "EmulationStation top-level Flash system",
-    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.2.0-alpha.5 (glibc max 2.27)",
+    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.2.0-alpha.6 (glibc max 2.27)",
     "renderer": "SDL2 KMSDRM + libruffle_cursorfix single software pointer",
     "evidence": "build-only",
     "checked": [
@@ -35,7 +35,7 @@
     "adapter": "rocknix-r36s",
     "system": "ROCKNIX Sway/Wayland",
     "frontend": "EmulationStation top-level Flash (install-rocknix.sh adds system if absent)",
-    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.2.0-alpha.5",
+    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.2.0-alpha.6",
     "renderer": "SDL2 Wayland under Sway",
     "evidence": "build-only",
     "checked": [

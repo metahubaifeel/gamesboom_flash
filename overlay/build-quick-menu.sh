@@ -9,7 +9,7 @@ SDL_INC=${4:-/usr/include/SDL2}
 SRC=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 STAGE=$(mktemp -d /tmp/jjf-build.XXXXXX)
 trap 'rm -rf "$STAGE"' EXIT
-"$CROSS" -std=gnu11 -O2 -g0 -fPIC -ffunction-sections -fdata-sections -fno-stack-protector \
+"$CROSS" -std=gnu11 -O3 -g0 -mcpu="${GAMESBOOM_CPU:-cortex-a35}" -fPIC -ffunction-sections -fdata-sections -fno-stack-protector \
   -DNGP_FREE_KEYS -DNGP_SESSION_MOUSE -DJJF_STANDARD_SLOTS -I"$SDL_INC" -I"$SRC" \
   -c "$SRC/quick-menu.c" -o "$STAGE/quick-menu.o"
 "$CROSS" -shared -nostartfiles -nodefaultlibs -Wl,--build-id=none -Wl,--allow-shlib-undefined \

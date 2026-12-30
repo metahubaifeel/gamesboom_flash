@@ -54,6 +54,7 @@ if s2!=s:
 PY
 fi
 # OOM protection for 1GB RK3326 units running ES + Ruffle together.
+if [ "$(id -u)" = 0 ]; then echo 80 > /proc/sys/vm/swappiness 2>/dev/null || true; grep -q "vm.swappiness" /etc/rc.local 2>/dev/null || sed -i "/^exit 0/i echo 80 > /proc/sys/vm/swappiness" /etc/rc.local 2>/dev/null || true; fi
 if [ "$(id -u)" = 0 ] && [ "$ROOT" = "/roms" ]; then
     if [ -f /etc/rc.local ] && ! grep -q 'gamesboom zram and swap' /etc/rc.local; then
         [ -f /etc/rc.local.gamesboom.bak ] || cp -a /etc/rc.local /etc/rc.local.gamesboom.bak

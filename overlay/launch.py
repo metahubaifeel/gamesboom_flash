@@ -351,6 +351,7 @@ def launch(args):
             "LD_PRELOAD": preload,
             "MALLOC_ARENA_MAX": os.environ.get("GAMESBOOM_MALLOC_ARENA_MAX", "2"),
             "MALLOC_TRIM_THRESHOLD_": os.environ.get("GAMESBOOM_MALLOC_TRIM", "131072"),
+            "MALLOC_MMAP_THRESHOLD_": os.environ.get("GAMESBOOM_MALLOC_MMAP", "131072"),
             "PYTHONDONTWRITEBYTECODE": "1",
         })
         # Optional extra controller rows (e.g. another R36S pad revision).
