@@ -1,10 +1,10 @@
 # Gamesboom Flash 安装与使用手册
 
-**版本：0.2.0-alpha.6**  
+**版本：0.2.0-alpha.7**  
 项目地址：<https://github.com/metahubaifeel/gamesboom_flash>  
 下载页面：<https://github.com/metahubaifeel/gamesboom_flash/releases>
 
-> 本手册适用于 R36S（RK3326）掌机。Flash 游戏在 EmulationStation 的**顶层 Flash 分类**里启动，进入游戏后按 **FN** 打开 Gamesboom 菜单。安装包不包含游戏、BIOS、存档、字体或 Ruffle 播放器。
+> 本手册同时覆盖 R36S（RK3326）掌机与 Windows / macOS / Linux 桌面版。Flash 游戏在 EmulationStation 的**顶层 Flash 分类**里启动，进入游戏后按 **FN** 打开 Gamesboom 菜单。安装包不包含游戏、BIOS、存档、字体或 Ruffle 播放器。
 
 ## 1. 你需要准备什么
 
@@ -22,8 +22,8 @@
 
 | 系统 | 下载文件 |
 |---|---|
-| ArkOS4Clone / ArkOS（R36S） | `gamesboom_flash-0.2.0-alpha.6-arkos4clone.zip`（或 `-arkos.zip`） |
-| ROCKNIX（R36S） | `gamesboom_flash-0.2.0-alpha.6-rocknix-r36s.zip` |
+| ArkOS4Clone / ArkOS（R36S） | `gamesboom_flash-0.2.0-alpha.7-arkos4clone.zip`（或 `-arkos.zip`） |
+| ROCKNIX（R36S） | `gamesboom_flash-0.2.0-alpha.7-rocknix-r36s.zip` |
 | 桌面 Linux / Windows / macOS | 对应桌面包（可选） |
 
 ### ArkOS4Clone / ArkOS
@@ -49,6 +49,24 @@
 1. 把 `gamesboom_flash/` 解压到 `/storage/roms/`。
 2. 首次执行一次 `gamesboom_flash/install-rocknix.sh`；脚本会备份 `es_systems.cfg`，只在缺少时添加顶层 `Flash` 分类。
 3. 游戏放到 `/storage/roms/flash/`，开机后从顶层 **Gamesboom Flash** 进入。
+
+### 2.1 桌面电脑：Windows / macOS / Linux 快速开始
+
+不需要命令行，也不需要刷机：
+
+| 系统 | 下载包 | 需要安装 | 启动 |
+|---|---|---|---|
+| Windows 10/11 | `gamesboom_flash-0.2.0-alpha.7-windows.zip` | Python 3（安装时勾选 Add python.exe to PATH）+ 官方 Ruffle Desktop（<https://ruffle.rs/#downloads>） | 解压后双击 `Launch.cmd` |
+| macOS | `gamesboom_flash-0.2.0-alpha.7-macos.zip` | Python 3 + Ruffle Desktop | 解压后双击 `Launch.command`；被系统拦时右键“打开” |
+| Linux | `gamesboom_flash-0.2.0-alpha.7-linux.zip` | `python3-tk` + Ruffle Desktop | 解压后运行 `Launch.sh` |
+
+第一次打开后：
+
+1. 启动器会自动检测常见位置的 Ruffle；没有检测到就点“选播放器”，选 `ruffle.exe` / `Ruffle.app` 里的 `ruffle` / `ruffle`。
+2. 点“选游戏库”，选择存放自己 `.swf` 的文件夹。
+3. 选一个游戏 → “开始游戏”，确认按键提示后即可；关闭 Ruffle 窗口返回启动器。桌面版不包含掌机 FN 覆盖菜单。
+
+> 如果启动失败：确认 Python 已安装且带 Tk（Windows 检查 PATH，Linux 安装 `python3-tk`）；不要把来源不明的可执行文件加入杀毒白名单。
 
 ## 3. 把游戏放进卡里
 
@@ -146,7 +164,7 @@ EASYROMS/flash/
 
 ![游戏内菜单首页](images/menu-home.png){width=85%}
 
-首页项目：
+首页左侧是项目列表，右侧显示当前选中项的说明与滑块；选中音量/亮度后左右调整。首页项目：
 
 | 项目 | 说明 |
 |---|---|

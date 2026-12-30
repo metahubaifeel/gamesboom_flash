@@ -1,5 +1,6 @@
 """Portable desktop frontend; only Ruffle handles gameplay input."""
 import os
+import shutil
 import sys
 import threading
 import tkinter as tk
@@ -9,13 +10,34 @@ from core import (BUTTONS, KEYS, game_dir, game_path, get_adapter, load_profile,
                   play, profile, read_json, write_json)
 
 
+def find_ruffle():
+    override=os.environ.get('GAMESBOOM_RUFFLE') or os.environ.get('JJF_PLAYER')
+    cands=[]
+    if override: cands.append(Path(override))
+    which=shutil.which('ruffle')
+    if which: cands.append(Path(which))
+    if sys.platform=='win32':
+        for env in ('LOCALAPPDATA','PROGRAMFILES','PROGRAMFILES(X86)'):
+            base=os.environ.get(env)
+            if base:
+                cands += [Path(base)/'Programs'/'Ruffle'/'ruffle.exe',Path(base)/'Ruffle'/'ruffle.exe']
+        cands.append(Path.home()/'Downloads'/'ruffle.exe')
+    elif sys.platform=='darwin':
+        cands += [Path('/Applications/Ruffle.app/Contents/MacOS/ruffle'),Path.home()/'Applications'/'Ruffle.app'/'Contents'/'MacOS'/'ruffle']
+    else:
+        cands += [Path.home()/'.local'/'bin'/'ruffle',Path('/usr/bin/ruffle'),Path('/usr/local/bin/ruffle')]
+    for p in cands:
+        if p.is_file() and os.access(str(p),os.X_OK): return p.resolve()
+    return None
+
+
 def main():
     target={'linux':'linux','win32':'windows','darwin':'macos'}.get(sys.platform)
     if not target: raise SystemExit('No adapter for '+sys.platform)
     bundled=list((Path(__file__).resolve().parent/'adapters').glob('*.json'))
     if len(bundled)==1: target=bundled[0].stem
     spec=get_adapter(target); settings=spec['state']/'desktop.json'; base_state=spec['state']
-    root=tk.Tk(); root.title('Gamesboom · Gamesboom Flash'); root.geometry('700x465'); root.minsize(560,430)
+    root=tk.Tk(); root.title('Gamesboom Flash'); root.geometry('720x480'); root.minsize(580,430)
     cn=tk.BooleanVar(value=os.environ.get('LANG','').startswith('zh')); movie=[None]; active=[False]; closing=[False]; result=[]
     stop=threading.Event(); status=tk.StringVar(); hint=tk.StringVar()
     def tr(en,zh): return zh if cn.get() else en
@@ -26,6 +48,12 @@ def main():
             for k in ('library','player'):
                 if k in cfg: spec[k]=Path(cfg[k]).resolve()
     except (ValueError,OSError,TypeError) as ex: problem(ex)
+    if not spec.get('player') or not Path(spec['player']).is_file():
+        found=find_ruffle()
+        if found: spec['player']=found
+    if not spec.get('library') or not Path(spec['library']).is_dir():
+        default=Path.home()/'Gamesboom Flash Games'
+        if default.is_dir(): spec['library']=default.resolve()
     def persist(): write_json(settings,{'zh':cn.get(),'library':str(spec['library']),'player':str(spec['player'])})
     def update_state():
         import hashlib
@@ -97,9 +125,14 @@ def main():
     playbtn=ttk.Button(frame,command=launch);playbtn.pack(fill='x');stopbtn=ttk.Button(frame,command=request_stop);stopbtn.pack(fill='x',pady=3)
     ttk.Label(frame,textvariable=status,wraplength=620).pack(anchor='w')
     def labels():
-        hint.set(tr('Select a local SWF and a Ruffle Desktop player. No games included.','选择本地 SWF 和 Ruffle Desktop 播放器。不附带游戏。'))
+        if not Path(spec['library']).is_dir():
+            hint.set(tr('1) Install Python 3 + Ruffle Desktop  2) Choose your SWF folder  3) Double-click a game','① 选游戏库 ② 确认 Ruffle 播放器（自动检测）③ 双击游戏开始'))
+        elif not Path(spec['player']).is_file():
+            hint.set(tr('Choose Ruffle Desktop executable (ruffle.exe / Ruffle.app / ruffle). No games included.','已找到游戏库；请点“选播放器”选择 Ruffle Desktop 可执行文件。'))
+        else:
+            hint.set(tr('Ready: select a game and click Play. Mouse uses the system pointer; close the player window to exit.','已就绪：选游戏点“开始游戏”。鼠标使用系统指针，关闭播放器窗口退出。'))
         for b,en,zh in buttons: b.configure(text=tr(en,zh),state='disabled' if active[0] else 'normal')
         playbtn.configure(text=tr('Play','开始游戏'),state='disabled' if active[0] else 'normal');stopbtn.configure(text=tr('Stop unresponsive player','停止无响应的播放器'),state='normal' if active[0] else 'disabled')
-    titles.bind('<Double-Button-1>',lambda _:launch());titles.bind('<Return>',lambda _:launch());root.protocol('WM_DELETE_WINDOW',close);refresh();root.mainloop()
+    titles.bind('<Double-Button-1>',lambda _:launch());titles.bind('<Return>',lambda _:launch());root.protocol('WM_DELETE_WINDOW',close);refresh();status.set(str(spec['library']) if Path(spec['library']).is_dir() else tr('Choose library','请选择游戏库'));root.mainloop()
 
 if __name__=='__main__': main()

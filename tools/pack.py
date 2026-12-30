@@ -40,7 +40,7 @@ SOURCE_EXTRA = (
     "overlay/arrowcursor.c", "overlay/rotate-boot-logo.sh", "overlay/install-card-extras.sh",
     "tools/validate.py", "tests/test_launcher.py",
     "tests/test_screen.py", "tests/pulse.c", "native/turbo.c", "native/build.sh",
-    "ci/check.yml", "entries/ports.sh", ".github/pull_request_template.md",
+    "ci/check.yml", "entries/ports.sh", "entries/desktop.cmd", ".github/pull_request_template.md",
 )
 
 
@@ -84,6 +84,8 @@ def package(target, out):
         for doc in DOCS:
             files["gamesboom_flash/" + Path(doc).name] = checked(doc)
         files["gamesboom_flash/" + OVERLAY_TARGETS[target]] = checked("overlay/" + OVERLAY_TARGETS[target])
+        files["gamesboom_flash/manual.pdf"] = checked("docs/manual/manual.pdf")
+        files["gamesboom_flash/manual.pdf"] = checked("docs/manual/manual.pdf")
         for boot in sorted((ROOT / "boot").glob("boot-*.bmp")):
             files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
         return archive(files, target, out)
@@ -95,10 +97,13 @@ def package(target, out):
         for name in DESKTOP_FILES:
             files[prefix + Path(name).name] = checked(name)
         files[prefix + "adapters/" + target + ".json"] = checked("adapters/" + target + ".json")
+        files[prefix + "manual.pdf"] = checked("docs/manual/manual.pdf")
         if target == "linux":
             files[prefix + "Launch.sh"] = checked("entries/desktop.sh")
         elif target == "macos":
             files[prefix + "Launch.command"] = checked("entries/desktop.sh")
+        elif target == "windows":
+            files[prefix + "Launch.cmd"] = checked("entries/desktop.cmd")
         return archive(files, target, out)
     if target == "source":
         files = {}
@@ -106,6 +111,7 @@ def package(target, out):
         names |= {"adapters/" + t + ".json" for t in DESKTOP_TARGETS + ("arkos", "arkos4clone", "rocknix-r36s")}
         for name in sorted(names):
             files["gamesboom_flash/" + name] = checked(name)
+        files["gamesboom_flash/manual.pdf"] = checked("docs/manual/manual.pdf")
         for boot in sorted((ROOT / "boot").glob("boot-*.bmp")):
             files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
         return archive(files, target, out)

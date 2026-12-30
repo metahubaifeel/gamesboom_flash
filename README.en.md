@@ -1,34 +1,41 @@
 # Gamesboom Flash · gamesboom_flash
 
-**0.2.0-alpha.6** · [中文](README.md) · [Compatibility](compat/results.json) · [Acceptance](docs/acceptance.md) · [Licenses](THIRD_PARTY.md)
+Play local Flash (`.swf`) games on **Windows, macOS, Linux** or an **R36S** handheld. No flashing, no system-wide input changes, no bundled games or Ruffle binaries.
 
-Put local `.swf` files in the card's `flash/` folder and open them from the **top-level Flash system** in EmulationStation. Press **FN / Guide** during play for the Gamesboom overlay. No Ports entry and no manual theme/language editing.
+[Download latest](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) · [Illustrated manual (PDF)](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.2.0-alpha.7/manual.pdf) · [Manual HTML](docs/manual/index.html) · [中文](README.md) · [Performance](docs/performance.md)
 
-## Features
+![Gamesboom Flash in-game menu](docs/manual/images/menu-home.png)
 
-- **24-row remapping** (A/B/X/Y, L1/R1, L2/R2, L3/R3, Select/Start, D-pad and both sticks), 1–3 keyboard/mouse actions per row, per-key hold/toggle turbo, pointer source selection.
-- **Single arrow cursor**: `arrowcursor.so` forces SDL's native single-layer arrow and replaces the old crosshair bitmap + GL overlay (no double crosshair).
-- **Stick/pointer calibration**: live axes/buttons, deadzone 5–50%, response curve 0.5–2.5× with graph, click target counter.
-- **Brightness & volume**: backlight discovery plus a volume row/bar via fixed amixer controls; pressing physical volume keys shows a 1.6s in-game volume bar (waits briefly for the system volume service to avoid double-stepping).
-- **Save backups/restore**, **per-game isolation**, **reliable FN/Select+Start exit**, **cleaner immediate UI** (no left accent stripe, no duplicate hints, no fade/slide animation).
-- **Automatic Epic theme + Chinese + original Flash hero artwork**: on first card launch, user-owned ES settings are backed up and set to `R36S-theme-epic` / `zh-CN`; `flash` theme folder/poster is added. With passwordless `sudo -n`, the ES flash fullname and boot-art service are installed too.
-- **Boot art rotation**: 30 640×480 24-bit BMPs included; `rotate-boot-logo.sh` cycles `/boot/logo.bmp` for the next U-Boot boot (state in `.boot-index`).
-- **Stability**: Ruffle gets `MALLOC_ARENA_MAX=2`; every game logs to `gamesboom_flash-data/games/<id>/session.log`. Old `jijibao-flash-data` is migrated automatically. Opening-map freeze still needs real-device log confirmation (not claimed fixed).
+## 30-second quick start by OS
 
-## Install
+| Your system | Download | Prerequisites | Start without a terminal |
+|---|---|---|---|
+| **Windows 10/11** | `gamesboom_flash-windows.zip` | [Python 3](https://www.python.org/downloads/) (Add python.exe to PATH) + [Ruffle Desktop](https://ruffle.rs/#downloads) | Unzip → double-click **`Launch.cmd`** → choose your SWF folder → Play |
+| **macOS** | `gamesboom_flash-macos.zip` | Python 3 + Ruffle Desktop | Unzip → double-click **`Launch.command`** (right-click Open if blocked) → choose folder/Ruffle → Play |
+| **Linux** | `gamesboom_flash-linux.zip` | `python3-tk` + Ruffle Desktop | Unzip → run **`Launch.sh`** → choose folder/Ruffle → Play |
+| **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-arkos4clone.zip` | Installed Ruffle Handheld native player | Extract `gamesboom_flash/` into EASYROMS root → open top-level **Gamesboom Flash** on the handheld |
+| **R36S · ROCKNIX** | `gamesboom_flash-rocknix-r36s.zip` | Installed Ruffle Handheld native player | Extract under `/storage/roms/`, run `gamesboom_flash/install-rocknix.sh` once |
+| Android / iOS / other handhelds | Not yet supported | — | See [adapter contract](docs/adapter.md); contributions welcome |
 
-- **ArkOS / ArkOS4Clone (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.6-arkos4clone.zip` (arkos archive identical). Requires the stock top-level Flash system, installed Ruffle Handheld `native_v020/ruffle-native.aarch64`, Python 3.7+, SDL2, SDL2_ttf and a system CJK font. Extract `gamesboom_flash/` into the EASYROMS root; prepared cards just reboot and open the top-level Flash category. On a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once (backs up `/usr/local/bin/flash.sh`). Put SWFs in `flash/`; multifile games in their own folder.
-- **ROCKNIX (R36S/RK3326)**: release `gamesboom_flash-0.2.0-alpha.6-rocknix-r36s.zip`; extract under `/storage/roms/` and run `install-rocknix.sh` once. Wayland/Sway environment is preserved; ROCKNIX hardware, boot service and mixer remain candidate.
-- **Desktop Linux/Windows/macOS**: retained optional Ruffle Desktop frontend; Linux offscreen probe tested, Windows/macOS portable entries not executed. No in-game overlay there.
+The desktop launcher auto-detects common Ruffle install paths; otherwise click Player and choose `ruffle.exe` / `Ruffle.app` / `ruffle`. No games are bundled. Use your own legally obtained `.swf` files.
 
-## Data & removal
+## Flash files: single vs multi-file
 
-State lives in `<ROMROOT>/gamesboom_flash-data/` (profile, storage, snapshots, session.log). Exit via FN menu or Select+Start (signals only the launched PID). Remove `gamesboom_flash/` and optionally its data folder; restore `.orig` wrapper and `.gamesboom.bak` settings if needed; disable the boot service with `systemctl disable gamesboom-boot-art.service`. No SWF/BIOS/save/font/Ruffle binary is bundled. See `compat/results.json` for separately recorded old-base hardware launch evidence and new build checks.
+- **Single-file Flash**: put `game.swf` directly in `EASYROMS/flash/`.
+- **Multi-file Flash**: create a folder under `EASYROMS/flash/` and copy the main SWF plus ALL sibling assets (XML/audio/images/other SWFs) keeping the original structure. In EmulationStation choose the main file (`main.swf` / `root.swf`). Do not copy only the main SWF, split resource folders, use reserved names (`storage`, `config.ron`, `movie.swf`) or symlinks.
 
-## Performance
+Example on the card: single-file `死神VS火影2.6.swf`, `街头霸王II.swf`, `双人旋转赛车.swf`; multi-file `乐高格斗忍者/main.swf` + `AchieveDisplay.swf`. See the manual section 3.1 and `EASYROMS/flash/放游戏说明.txt`.
 
-See [docs/performance.md](docs/performance.md): persistent 512 MB zram + 512 MB swap, allocator trimming, Cortex-A35 `-O3` builds, and Arm profiling tools entry point.
+## In-game FN menu
 
-## User manual
+Press **FN / Guide** during play: A confirm, B back, FN close. Left list + right detail panel; 24 binding rows, per-key hold/toggle turbo, pointer source (none/left/right/dpad), single native arrow cursor, stick deadzone/curve/click test, continuous brightness and volume sliders (plus in-game volume OSD on hardware volume keys), verified progress backups/restore, per-game settings, reliable exit.
 
-Chinese installation and usage manual with screenshots: [docs/manual/manual.md](docs/manual/manual.md) (PDF/HTML under `docs/manual/`).
+## Repository layout
+
+- `overlay/` — handheld launcher + in-game menu sources/helpers/tests
+- `desktop.pyw`, `core.py`, `backends.py` — portable desktop app (Tk)
+- `boot/`, `theme/` — boot art and Flash hero theme art
+- `docs/manual/` — illustrated manual (Markdown/HTML/PDF)
+- `adapters/`, `tests/`, `tools/` — device adapters, reproducible packaging, checks
+
+MIT licensed; see [THIRD_PARTY.md](THIRD_PARTY.md). Not official Ruffle/RetroArch/PPSSPP software.

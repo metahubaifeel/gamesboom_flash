@@ -1,64 +1,78 @@
 # Gamesboom Flash · gamesboom_flash
 
-**0.2.0-alpha.6** · [English](README.en.md) · [兼容记录](compat/results.json) · [验收表](docs/acceptance.md) · [适配器](docs/adapter.md) · [许可](THIRD_PARTY.md) · [性能笔记](docs/performance.md) · [安装与使用手册](docs/manual/manual.md)
+**在 Windows、macOS、Linux 电脑或 R36S 掌机上玩本地 Flash（SWF）游戏。**  
+不刷机，不改系统输入，不捆绑游戏和 Ruffle；一份启动器，三种桌面系统 + ArkOS/ArkOS4Clone/ROCKNIX 掌机。
 
-把本地 `.swf` 放进卡的 `flash/` 文件夹，在 EmulationStation 的**顶层 Flash 分类**里选中游戏。游戏中按 **FN / Guide 键**打开 Gamesboom 覆盖菜单。不再使用 Ports 入口，也不再要求手动编辑主题或语言。
+[下载最新版](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.2.0-alpha.7/manual.pdf) · [网页手册](docs/manual/index.html) · [English](README.en.md) · [性能笔记](docs/performance.md)
 
-## 本版完成
+![R36S 真机运行 Kingdom Rush](docs/manual/images/real-game.png){width=48%}
+![Gamesboom Flash 游戏内菜单](docs/manual/images/menu-home.png){width=48%}
 
-### 游戏内 FN 菜单
+## 30 秒开始：按你的系统选
 
-- **完整 24 行映射**：A/B/X/Y、L1/R1、L2/R2、L3/R3、Select/Start、十字键四向、左右摇杆八向；每行可发 1–3 个键盘键或鼠标左/右键，支持默认恢复、清空和每游戏草稿保存。
-- **单键连发**：普通 / 按住连发 / 点按开关连发，可多键同时；打开 FN 菜单停止正在运行的连发。
-- **鼠标指针来源**：无 / 左摇杆 / 右摇杆 / 十字键；占用组只移动指针。
-- **单箭头鼠标**：新的 `arrowcursor.so` 只保留 SDL 原生的单层箭头光标，移除了旧 crosshair 位图和 GL 叠加层，解决“两个十字准星”和准星不是箭头的问题。
-- **摇杆与指针测试页**：实时左右轴值、全部按键、死区 5–50%、响应曲线 0.5–2.5x、曲线图、移动十字光标点击靶心计数；保存后对游戏生效。
-- **屏幕亮度**：自动发现 `/sys/class/backlight` 设备，首页左右即时调整。
-- **音量**：首页提供音量条与百分比，左右每步 5%；游戏内按物理音量键时，除了调用 `amixer`，还会在画面底部显示音量条 1.6 秒（先等待系统服务处理，避免重复加减）。`amixer` 控台顺序为 Master/Playback/Speaker/PCM/Headphone/Digital；找不到时显示不可用。
-- **进度备份/还原**：整树校验备份；还原二次确认、先备份当前进度、下次启动应用；不是即时存档。
-- **可靠退出**：FN 菜单退出或 Select+Start；只向当前 Ruffle 子进程发信号。
-- **界面重做**：去掉列表左侧装饰色条、删掉重复说明和无用图标、取消淡入滑动动画；行内只保留名称和值/操作，异常状态才高亮，底部固定最短按键提示。
+| 你的系统 | 下载 | 需要先装 | 怎么启动（不用命令行） |
+|---|---|---|---|
+| **Windows 10/11** | [gamesboom_flash-windows.zip](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) | [Python 3](https://www.python.org/downloads/)（勾选 Add python.exe to PATH）+ [Ruffle Desktop](https://ruffle.rs/#downloads) | 解压 → 双击 **`Launch.cmd`** → 选 SWF 文件夹 → 选游戏 → 开始游戏 |
+| **macOS** | [gamesboom_flash-macos.zip](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) | [Python 3](https://www.python.org/downloads/) + [Ruffle Desktop](https://ruffle.rs/#downloads) | 解压 → 双击 **`Launch.command`**（首次被拦截时右键“打开”）→ 选文件夹/确认 Ruffle → 开始 |
+| **Linux** | [gamesboom_flash-linux.zip](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) | `python3-tk`（如 Ubuntu/Debian：`sudo apt install python3-tk`）+ [Ruffle Desktop](https://ruffle.rs/#downloads) | 解压 → 运行 **`Launch.sh`**（或双击选运行）→ 选文件夹/确认 Ruffle → 开始 |
+| **R36S · ArkOS4Clone / ArkOS** | [gamesboom_flash-arkos4clone.zip](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) | 已有 Ruffle Handheld 原生播放器 | 关机取卡，把包里的 `gamesboom_flash/` 解压到 **EASYROMS 根目录**；插卡开机，在顶层 **Gamesboom Flash** 分类选游戏 |
+| **R36S · ROCKNIX** | [gamesboom_flash-rocknix-r36s.zip](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) | 已有 Ruffle Handheld 原生播放器 | 解压 `gamesboom_flash/` 到 `/storage/roms/`，首次执行一次 `install-rocknix.sh` 添加顶层 Flash 分类 |
+| Android / iOS / 其他掌机 | 暂未提供 | — | 目前未适配；见 [适配说明](docs/adapter.md) 与 Issue 模板，欢迎贡献 |
 
-### 主题、中文与开机图
+> 桌面三个系统的启动器是同一个 `desktop.pyw`，只是启动脚本不同；启动器会自动检测 Ruffle 的常见安装位置，没有检测到就点“选播放器”选 `ruffle.exe` / `Ruffle.app` / `ruffle`。不附带任何游戏；自行选择合法取得的本地 `.swf` 文件夹。
 
-- 启动器首次在 ArkOS/ArkOS4Clone 卡上运行时会自动做用户级设置（无须手动进菜单）：
-  - 给已安装的 `R36S-theme-epic` 添加 `flash` 系统主题页、`_art/posters/flash.jpg` 海报（GAMESBOOM / FLASH）和控制器图标；
-  - 把 `es_settings.cfg` 写成 `ThemeSet=R36S-theme-epic`、`Language=zh-CN`；保留其他配置并生成 `.gamesboom.bak` 备份。
-- 若系统允许 `sudo -n`（ArkOS 默认通常允许），还会自动把 ES 的 `flash` 系统显示名改为 `Gamesboom Flash`，并安装开机图轮换服务。
-- 压缩包带 **30 张 640×480 24-bit BMP** 开机图（21 张 TreeOS 风格 + 9 张新系列），安装为 `/roms/gamesboom_flash/boot/`，由 `rotate-boot-logo.sh` 在每次启动时轮换 `/boot/logo.bmp` 供下一次 U-Boot 显示；索引存于 `.boot-index`。不轮换时的 ArkOS 单张 `logo.bmp` 问题一并解决。
-- 没有管理员权限时，主题与中文仍写入当前用户拥有的 ES 配置；只有系统级 `es_systems.cfg`/开机服务需要 `sudo`，不会阻塞游戏启动。
+### 桌面版第一次用（三步）
 
-### 稳定性
+1. 安装 Python 3（安装器自带 Tk）和 Ruffle Desktop（官方下载页 <https://ruffle.rs/#downloads>）。
+2. 解压对应系统包，双击 `Launch.cmd`（Windows）/ `Launch.command`（macOS）/ `Launch.sh`（Linux）。
+3. 点“选游戏库”选一个放 `.swf` 的文件夹，点“开始游戏”。窗口标题为 Gamesboom Flash；游戏结束关闭 Ruffle 窗口即可回到启动器。
 
-- 修复游戏卡死方向的环境问题：默认给 Ruffle 设置 `MALLOC_ARENA_MAX=2` 降低 1GB RK3326 上的分配器竞争；每局写到 `gamesboom_flash-data/games/<id>/session.log`，失败时保留记录。打开地图卡死的根因仍需用真机日志确认，本版不冒充实测通过。
-- 状态目录从旧 `jijibao-flash-data` 首次启动时自动迁移到 `gamesboom_flash-data`，保留已有进度与每游戏配置。
+> 如果双击没反应：Windows 检查 Python 是否加入 PATH；macOS 在“隐私与安全性”里允许打开；Linux 安装 `python3-tk`。不要让系统关闭安全保护来运行来历不明的程序。
 
-## 安装
+## 掌机版：单文件和多文件 Flash 怎么放
 
-### ArkOS / ArkOS4Clone（R36S / RK3326）
+在 R36S 上，Flash 游戏统一放在 `EASYROMS/flash/`：
 
-发布包：`gamesboom_flash-0.2.0-alpha.6-arkos4clone.zip`（`arkos` 内容相同）。
+- **单文件**：直接把 `xxx.swf` 放进 `EASYROMS/flash/`，在 ES 顶层 **Gamesboom Flash** 分类选它。
+- **多文件**：在 `EASYROMS/flash/` 下新建一个文件夹，把主 SWF 和全部资源（其他 SWF、XML、音频、图片）**按原目录结构一起**放进去；ES 里选 `main.swf` / `root.swf` 等主文件。不要只复制主 SWF、不要拆开资源文件夹、不要使用 `storage`/`config.ron`/`movie.swf` 保留名或符号链接。
 
-1. 准备卡上已有顶层 Flash 系统、Ruffle Handheld `native_v020/ruffle-native.aarch64` 播放器、Python 3.7+、SDL2、SDL2_ttf 和系统 CJK 字体（ArkOS 自带 Noto/Droid；包内不带字体）。
-2. 解压后把 `gamesboom_flash/` 整个拖到 `EASYROMS` 根目录（与 `flash/`、`themes/` 同级）。已准备好的客户卡开机直接进顶层 **Flash** 分类即可。
-3. 未登记顶层 Flash 命令的普通 ArkOS 卡，执行一次 `gamesboom_flash/install-arkos.sh`（备份 `/usr/local/bin/flash.sh` 为 `.orig` 并指向本启动器）。本包不覆盖 ES 其他系统、游戏、存档或旧主题。
-4. 游戏放 `EASYROMS/flash/`；多文件游戏放独立子文件夹，保留相邻资源，在 ES 选主 SWF。首次进游戏时自动应用 Epic 主题、中文、Flash 海报和开机图服务。之后重启会轮换开机图。
+卡里已有示例：单文件 `死神VS火影2.6.swf`、`街头霸王II.swf`、`双人旋转赛车.swf`；多文件 `乐高格斗忍者/main.swf`。详细说明与更多例子见 [图文手册 3.1 节](docs/manual/manual.md) 和 `EASYROMS/flash/放游戏说明.txt`。
 
-### ROCKNIX（R36S / RK3326）
+## 游戏内 FN 菜单
 
-发布包：`gamesboom_flash-0.2.0-alpha.6-rocknix-r36s.zip`。解压 `gamesboom_flash/` 到 `/storage/roms/`，执行一次 `gamesboom_flash/install-rocknix.sh`；脚本备份现有 `es_systems.cfg` 并只在缺少时加入作用域内的顶层 `Flash` 系统。`launch.py` 检测 `/storage/` 时保留 Sway/Wayland 环境；游戏放 `/storage/roms/flash/`。ROCKNIX 的 Sway 实机、开机图服务与音频主控仍需真机验收，兼容表保持候选。
+进入游戏后按 **FN / Guide** 打开菜单；**A** 确认、**B** 返回、**FN** 关闭回游戏。首页左侧为菜单，右侧显示当前项详情/滑动条：
 
-### 桌面 Linux / Windows / macOS
+- **按键映射**：24 行（10 个手柄键 + Select/Start + 十字键 + 双摇杆方向），每键 1–3 个键盘/鼠标动作，支持连发（按住 / 点按开关）与恢复默认。
+- **摇杆与指针测试**：实时轴值/按键、死区、响应曲线图、靶心点击计数。
+- **鼠标指针**：无 / 左摇杆 / 右摇杆 / 十字键；单层原生箭头光标。
+- **屏幕亮度 / 音量**：带圆形滑块的连续滑动条；游戏内实体音量键显示 0–100% 缓动音量条。
+- **进度备份 / 还原**：文件整树备份校验，不是即时存档；还原前自动备份当前进度。
+- **保存设置 / 继续 / 退出**：每个游戏独立配置；Select+Start（704/705）或菜单退出回 ES。
 
-保留可选 Ruffle Desktop 桌面前端（选择本地 SWF 库与播放器，开始前提示键位，关闭窗口退出）。Linux 包在 Xvfb 用真实 Ruffle Desktop 0.6.0-stable 验证原创探针渲染；Windows/macOS 为未执行的可移植入口。桌面没有游戏内 FN 菜单/校准/连发。
+## 截图
 
-## 数据、退出与卸载
+![摇杆与指针测试](docs/manual/images/menu-calibration.png){width=48%}
+![Flash 主题海报](docs/manual/images/theme-flash.jpg){width=48%}
 
-- 掌机数据目录：`<ROMROOT>/gamesboom_flash-data/`；每游戏按相对路径哈希隔离，内含 `profile`、`storage/`、`snapshots/`、`session.log`。
-- 退出：FN 菜单 → 退出游戏，或 Select+Start；进程退出后 ES 自动返回。
-- 卸载：退出游戏后删除 `gamesboom_flash/`；数据目录按需保留或备份后删除；用 `.orig` 恢复 `/usr/local/bin/flash.sh`（如改过）；`.gamesboom.bak` 可恢复 ES 配置；开机服务可用 `systemctl disable gamesboom-boot-art.service` 停用。
-- 不含任何 SWF、BIOS、存档、字体或 Ruffle 二进制；需自备合法内容。不是 Ruffle 官方/RetroArch 核心。新 FN 覆盖层、单箭头、音量 OSD、开机轮换和自动主题的 R36S 实机验收状态见 `compat/results.json`。
+![按键映射](docs/manual/images/menu-bindings.png){width=32%}
+![指针来源](docs/manual/images/menu-pointer.png){width=32%}
+![开机图轮换](docs/manual/images/boot-art-sheet.jpg){width=32%}
 
-## 硬件性能
+## 安装与系统适配
 
-1GB RK3326 上 ES 与 Ruffle 会同时驻留，卡内已持久化 512MB zram + 512MB swapfile 防 OOM；Ruffle 使用 `MALLOC_ARENA_MAX=2`、trim/mmap 阈值，quick-menu 以 Cortex-A35 `-O3` 构建。详见 [性能笔记](docs/performance.md)（含 Arm 开发工具入口）。
+- **ArkOS4Clone / ArkOS（R36S）**：把 `gamesboom_flash/` 解压到 EASYROMS 根目录即可（准备好的卡直接开机）；普通 ArkOS 卡首次执行一次 `gamesboom_flash/install-arkos.sh`。启动器自动设置 Epic 主题、中文、Flash 海报、swap/zram 防 OOM 和开机图轮换。
+- **ROCKNIX（R36S）**：解压到 `/storage/roms/`，执行一次 `gamesboom_flash/install-rocknix.sh`；保留 Sway/Wayland 环境。实机兼容状态以 `compat/results.json` 为准。
+- **桌面**：`Launch.cmd` / `Launch.command` / `Launch.sh` 是薄启动脚本；核心是 `desktop.pyw` + `core.py` + `backends.py`。用官方 Ruffle Desktop 渲染和输入，桌面没有掌机 FN 覆盖菜单。
+- **其他系统**：新增前端/播放器 ABI 需在 `adapters/` 与 `tests/` 提交适配；不要只改设备名。详见 [docs/adapter.md](docs/adapter.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 常见问题
+
+- **游戏进不去 / 闪退**：看 `EASYROMS/gamesboom_flash-data/games/<id>/session.log`；大 SWF 首次加载可能 30–60 秒，请等待。
+- **卡顿 / 打开地图卡死**：1GB 内存机型已配置 512MB zram + 512MB swapfile、`MALLOC_ARENA_MAX=2` 等；检查 `cat /proc/swaps`、`dmesg | grep -i oom`。
+- **没有声音或音量条不动**：确认 `amixer sget Playback` 可读，FN 菜单首页音量滑块每次 ±5%；实体音量键会显示底部音量条。
+- **新增游戏不显示**：退出游戏回 ES 执行 UPDATE GAMES LISTS / 更新游戏列表，或重启掌机。
+- **卸载**：删除 `gamesboom_flash/`；存档在 `gamesboom_flash-data/`，备份后自行删除；恢复 `.orig`/`.gamesboom.bak` 备份即可还原原入口和 ES 配置。
+
+## 许可与贡献
+
+MIT（见 [LICENSE](LICENSE)）；第三方边界见 [THIRD_PARTY.md](THIRD_PARTY.md)。不包含 SWF、BIOS、存档、字体或 Ruffle 二进制。欢迎按 Issue/PR 模板提交机型适配、兼容性记录和翻译；本项目不是 Ruffle / RetroArch / PPSSPP 官方项目。

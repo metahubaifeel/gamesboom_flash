@@ -670,13 +670,127 @@ static void ui_slider(SDL_Renderer *r,int x,int y,int w,int pct){
     int kx=x+fw;if(kx<x+6)kx=x+6;if(kx>x+w-6)kx=x+w-6;
     ui_disc(r,ui_px(kx),ui_px(y+3),ui_px(7),knob);
 }
+static SDL_Texture *menu_bg;
+static TTF_Font *ui_large;
+static void draw_backdrop(SDL_Renderer *r){
+    ui_alpha=255;
+    if(thumb_valid){
+        if(!menu_bg){
+            SDL_Surface *surf=SDL_CreateRGBSurfaceWithFormatFrom(thumb_rgb,THUMB_W,THUMB_H,24,THUMB_W*3,SDL_PIXELFORMAT_RGB24);
+            if(surf){menu_bg=SDL_CreateTextureFromSurface(r,surf);SDL_FreeSurface(surf);
+                if(menu_bg)SDL_SetTextureColorMod(menu_bg,78,84,94);}
+        }
+        if(menu_bg){
+            SDL_Rect dst={0,0,ui_px(640),ui_px(480)};
+            SDL_RenderCopy(r,menu_bg,NULL,&dst);
+            SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
+            ink(r,4,6,10,206);SDL_Rect scrim={0,0,ui_px(640),ui_px(480)};SDL_RenderFillRect(r,&scrim);
+            SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
+            return;
+        }
+    }
+    ink(r,8,11,16,255);SDL_RenderClear(r);
+}
 static bool paint_header(SDL_Renderer *r,TTF_Font *f,TTF_Font *small){
     const SDL_Color title={240,244,248,255},quiet={142,153,166,255};
-    ink(r,8,11,16,255);SDL_RenderClear(r);
+    draw_backdrop(r);
     char game[64];snprintf(game,sizeof(game),"%s",game_title());
     while(tw(small,game)>250 && strlen(game)>4)game[strlen(game)-4]=0;
-    return text(r,f,32,18,title,"Gamesboom Flash") &&
-           text(r,small,608-tw(small,game),24,quiet,game);
+    return text(r,f,28,16,title,"Gamesboom") &&
+           text(r,f,28+tw(f,"Gamesboom")+8,16,(SDL_Color){86,224,194,255},"Flash") &&
+           text(r,small,612-tw(small,game),22,quiet,game);
+}
+static bool paint_home_deck(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
+    const SDL_Color fg={238,242,247,255},dim={145,156,170,255},accent={86,224,194,255},warn={240,164,93,255};
+    const SDL_Color nav={15,21,29,255},detail={17,24,33,255},sel={35,52,68,255},sep={31,42,54,255};
+    if(!paint_header(r,f,small))return false;
+    ui_round_rect(r,20,54,244,324,18,nav);
+    ui_round_rect(r,276,54,344,324,18,detail);
+    static const char *items[]={"按键映射","摇杆与指针测试","鼠标指针","屏幕亮度","音量","备份进度","还原进度","保存设置","继续游戏","退出游戏"};
+    int top=60,step=31;
+    for(int i=0;i<HOME_ROWS;i++){
+        int ry=top+step*i;
+        if(i==row)ui_round_rect(r,27,ry,230,28,9,sel);
+        if(i>0&&i!=row&&i-1!=row)ui_round_rect(r,40,ry-1,200,1,0,sep);
+        bool ok=text(r,f,40,ry+2,i==row?(SDL_Color){246,249,252,255}:(SDL_Color){206,213,222,255},items[i]);
+        if(!ok)return false;
+    }
+    TTF_Font *big=ui_large?ui_large:f;
+    const char *title=items[row];
+    char eyebrow[32]="SESSION";
+    if(row==HOME_BIND)snprintf(eyebrow,sizeof(eyebrow),"CONTROLS");
+    else if(row==HOME_STICK)snprintf(eyebrow,sizeof(eyebrow),"CALIBRATION");
+    else if(row==HOME_POINTER)snprintf(eyebrow,sizeof(eyebrow),"POINTER");
+    else if(row==HOME_BRIGHT)snprintf(eyebrow,sizeof(eyebrow),"DISPLAY");
+    else if(row==HOME_VOLUME)snprintf(eyebrow,sizeof(eyebrow),"AUDIO");
+    else if(row==HOME_BACKUP||row==HOME_RESTORE)snprintf(eyebrow,sizeof(eyebrow),"SAVES");
+    bool ok=text(r,small,298,74,accent,eyebrow);
+    ok=ok&&text(r,f,298,98,fg,title);
+    if(row==HOME_BRIGHT){
+        char v[32];int pct=brightness>=0?brightness*100/bright_max:-1;
+        if(pct>=0){snprintf(v,sizeof(v),"%d%%",pct);ok=ok&&text(r,big,298,128,fg,v);ui_slider(r,298,186,280,pct);ok=ok&&text(r,small,298,212,dim,"左右调整 · 即改即生效");}
+        else{ok=ok&&text(r,big,298,128,dim,"不可用");ok=ok&&text(r,small,298,212,dim,"没有可写的背光设备");}
+    }else if(row==HOME_VOLUME){
+        char v[32];int pct=volume>=0?volume:-1;
+        if(pct>=0){snprintf(v,sizeof(v),"%d%%",pct);ok=ok&&text(r,big,298,128,fg,v);ui_slider(r,298,186,280,pct);ok=ok&&text(r,small,298,212,dim,"左右调整 · 实体音量键同步显示");}
+        else{ok=ok&&text(r,big,298,128,dim,"不可用");ok=ok&&text(r,small,298,212,dim,"未找到 amixer Playback 控件");}
+    }else if(row==HOME_POINTER){
+        ok=ok&&text(r,big,298,128,fg,source_names[draft_src]);
+        ok=ok&&text(r,small,298,212,dim,"A 选择指针来源：无 / 左摇杆 / 右摇杆 / 十字键");
+        for(int i=0;i<4;i++){
+            int x=298,y=238+i*23;
+            if(i==draft_src)ui_disc(r,ui_px(x+5),ui_px(y+8),4,accent);
+            else ui_disc(r,ui_px(x+5),ui_px(y+8),3,sep);
+            ok=ok&&text(r,small,x+18,y,i==draft_src?accent:dim,source_names[i]);
+        }
+    }else if(row==HOME_BIND){
+        char v[64];const char *face[]={"A","B","X","Y"};
+        for(int i=0;i<4;i++){
+            int y=142+i*34;
+            ok=ok&&text(r,small,298,y,accent,face[i]);
+            const char *val=label(draft[i],v);
+            ok=ok&&text(r,f,334,y-3,fg,val);
+            if(i<3&&(turbo_draft&(1u<<i))){const char *tag=(turbo_draft&(1u<<(i+SELECT_ROW)))?"连发·点按":"连发·按住";ok=ok&&text(r,small,608-tw(small,tag),y,dim,tag);}
+        }
+        ok=ok&&text(r,small,298,288,dim,"24 项可编辑：按键、方向、连发、鼠标动作");
+        ok=ok&&text(r,small,298,312,dim,"A 打开映射 · 修改后回首页保存");
+    }else if(row==HOME_STICK){
+        char l[48],rr[48];snprintf(l,sizeof(l),"左  %d / %d",raw_left.x,raw_left.y);snprintf(rr,sizeof(rr),"右  %d / %d",raw_right.x,raw_right.y);
+        ok=ok&&text(r,f,298,140,fg,l)&&text(r,f,298,176,fg,rr);
+        char s[64];snprintf(s,sizeof(s),"死区 %d%%  ·  曲线 %.2fx",(int)(stick_deadzone*100+0.5f),stick_curve);
+        ok=ok&&text(r,small,298,214,dim,s);
+        ok=ok&&text(r,small,298,246,dim,"A 进入实时测试 / 点击靶心 / 曲线调整");
+    }else if(row==HOME_BACKUP){
+        ok=ok&&text(r,big,298,138,fg,"备份进度");
+        ok=ok&&text(r,small,298,214,dim,"整树复制 + 校验 · 只保存文件，不是即时存档");
+        ok=ok&&text(r,small,298,244,dim,"A 开始备份当前游戏");
+    }else if(row==HOME_RESTORE){
+        ok=ok&&text(r,big,298,138,restore_pending()?warn:fg,restore_pending()?"已排队还原":"还原进度");
+        ok=ok&&text(r,small,298,214,dim,"还原前会自动备份当前进度 · 下次启动生效");
+        ok=ok&&text(r,small,298,244,dim,"A 选择备份文件");
+    }else if(row==HOME_SAVE){
+        bool dirty=dirty_layout(draft);
+        ok=ok&&text(r,big,298,138,dirty?warn:accent,dirty?"有未保存修改":"已保存");
+        ok=ok&&text(r,small,298,214,dim,"仅写入当前游戏的按键 / 指针 / 死区曲线配置");
+        ok=ok&&text(r,small,298,244,dim,"A 保存");
+    }else if(row==HOME_RESUME){
+        ok=ok&&text(r,big,298,138,accent,"继续游戏");
+        if(dirty_layout(draft))ok=ok&&text(r,small,298,214,warn,"未保存修改将丢弃");
+        else ok=ok&&text(r,small,298,214,dim,"关闭菜单回到当前游戏");
+    }else if(row==HOME_EXIT){
+        ok=ok&&text(r,big,298,138,warn,"退出游戏");
+        ok=ok&&text(r,small,298,214,dim,"结束当前 Ruffle 进程，返回 EmulationStation");
+        ok=ok&&text(r,small,298,244,dim,"也可在游戏内按 Select + Start");
+    }
+    if(status&&*status&&strcmp(status,"设置仅用于这款游戏")&&strcmp(status,"当前生效的键位")){
+        SDL_Color st=(strstr(status,"未保存")||strstr(status,"失败")||strstr(status,"不可用"))?warn:dim;
+        ok=ok&&text(r,small,28,398,st,status);
+    }
+    ok=ok&&text(r,small,28,444,dim,"A 选择   B 返回   FN 继续游戏");
+    if(row==HOME_BRIGHT||row==HOME_VOLUME)ok=ok&&text(r,small,612-tw(small,"左右调整"),444,dim,"左右调整");
+    else if(row==HOME_BIND||row==HOME_STICK||row==HOME_POINTER)ok=ok&&text(r,small,612-tw(small,"A 打开"),444,dim,"A 打开");
+    if(ok)SDL_RenderPresent(r);
+    return ok;
 }
 static bool paint_stick_test(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const char *status){
     const SDL_Color fg={238,242,247,255},dim={142,153,166,255},accent={86,224,194,255},warn={240,164,93,255};
@@ -746,6 +860,7 @@ static bool paint(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Page page,int
     const SDL_Color card={20,26,34,255},selected={36,49,64,255},sep={31,40,52,255};
     bool home=page==HOME;
     if(page==STICK_TEST)return paint_stick_test(r,f,small,status);
+    if(home)return paint_home_deck(r,f,small,row,draft,status);
     bool ok=paint_header(r,f,small);
     const char *page_name=home?NULL:page==POINTER_SOURCE?"鼠标指针":page==RESTORE_PICK?"进度备份":page==RESTORE_CONFIRM?"确认还原进度":NKEY>6?"按键映射":"动作交换";
     if(page_name)ok=ok&&text(r,f,32,68,fg,page_name);
@@ -941,6 +1056,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
     ui_density=width/640.f < height/480.f ? width/640.f : height/480.f;
     SDL_Rect view={(width-ui_px(640))/2,(height-ui_px(480))/2,ui_px(640),ui_px(480)};
     fprintf(stderr,"[quick-menu] drawable=%dx%d font=%d\n",width,height,ui_px(22));
+    menu_bg=NULL;
     if(SDL_RenderSetViewport(r,&view)!=0 || !(ttf=(TTF_Init()==0)) ||
        !(font=open_ui_font(ui_px(22))) ||
 #ifdef NGP_FREE_KEYS
@@ -949,6 +1065,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
        !show_page(r,font,small,page,row,draft,"设置仅用于这款游戏",true)){
         fprintf(stderr,"[quick-menu] open failed: %s\n",SDL_GetError());goto done;
     }
+    ui_large=open_ui_font(ui_px(38));if(!ui_large)ui_large=font;
     if(audio && SDL_GetAudioDeviceStatus(audio)==SDL_AUDIO_PLAYING){ SDL_PauseAudioDevice(audio,1); paused=true; }
     fprintf(stderr,"[quick-menu] opened pid=%ld joy=%d\n",(long)getpid(),joy);
     for(;;){
@@ -1168,6 +1285,9 @@ done:
     if(font)TTF_CloseFont(font);
     if(ttf)TTF_Quit();
     clear_snapshot_texture(); /* SDL_DestroyRenderer also frees textures: don't keep dangling handles */
+    if(menu_bg){SDL_DestroyTexture(menu_bg);menu_bg=NULL;}
+    if(ui_large && ui_large!=font)TTF_CloseFont(ui_large);
+    ui_large=NULL;
     if(r)SDL_DestroyRenderer(r);
     if(SDL_GL_MakeCurrent(w,game)<0){fprintf(stderr,"[quick-menu] restore GL failed: %s\n",SDL_GetError());out->type=SDL_QUIT;forward=1;}
     if(paused)SDL_PauseAudioDevice(audio,0);
