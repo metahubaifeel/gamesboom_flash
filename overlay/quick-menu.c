@@ -1611,7 +1611,7 @@ int SDL_PollEvent(SDL_Event *e){
         if(right_event(e)){track_right(e);
             static int rstick_on;
             int act=(abs(raw_right.x)>12000 || abs(raw_right.y)>12000);
-            if(act!=rstick_on){fprintf(stderr,"[in] rstick %s x=%d y=%d\n",act?"move":"center",raw_right.x,raw_right.y);rstick_on=act;}
+            if(act!=rstick_on){fprintf(stderr,"[in] rstick %s x=%d y=%d ptr=%.0f,%.0f\n",act?"move":"center",raw_right.x,raw_right.y,mx,my);rstick_on=act;}
             if(raw_right.wait_center){if(right_centered())raw_right.wait_center=false;continue;}}
         if(e->type==SDL_MOUSEMOTION){if(mouse_src)continue;mx=e->motion.x;my=e->motion.y;positioned=true;}
         if(e->type==SDL_CONTROLLERAXISMOTION){int a=e->caxis.axis;
