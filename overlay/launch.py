@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Jijibao Flash in-game overlay launcher for ArkOS / ArkOS4Clone / ROCKNIX.
+
+Uses the existing Ruffle Handheld native player only as a player backend;
+input, in-game menu, pointer, brightness, turbo and save backups are owned by
+quick-menu.so + the helpers in this directory. No global input configuration
+is changed and no shell fragment from a game/profile is executed.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = Path(__file__).resolve().parent
+
+CONTROLLER = (
+    "190000004b4800000011000000010000,GO-Super Gamepad,"
+    "a:b1,b:b0,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,"
+    "paddle2:b6,paddle3:b7,back:b12,start:b13,guide:b16,"
+    "leftstick:b14,rightstick:b15,dpup:b8,dpdown:b9,dpleft:b10,dpright:b11,"
+    "leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,"
+)
+
+
+class UserError(Exception):
+    pass
+
+
+def find_rom_root(explicit):
+    if explicit:
+        root = Path(explicit)
+    elif os.environ.get("JJF_ROM_ROOT"):
+        root = Path(os.environ["JJF_ROM_ROOT"])
+    elif Path("/roms").is_dir():
+        root = Path("/roms")
+    elif Path("/storage/roms").is_dir():
+        root = Path("/storage/roms")
+    else:
+        raise UserError("ROM root not found (/roms or /storage/roms)")
+    root = root.resolve()
+    if not root.is_dir():
+        raise UserError("ROM root not found: " + str(root))
+    return root
+
+
+def find_player(movie, root, multi):
+    override = os.environ.get("JJF_PLAYER")
+    candidates = []
+    if override:
+        candidates.append(Path(override))
+    suffix = "native_v020/ruffle-native.aarch64"
+    multi_bin = "native_multifile/ruffle-native-multifile.aarch64"
+    for base in (root, Path("/roms"), Path("/storage/roms")):
+        p = base / "ports/rufflehandheld/runtime/core" / (multi_bin if multi else suffix)
+        candidates.append(p)
+        candidates.append(base / "jijibao-flash/player" / (multi_bin if multi else suffix))
+    for path in candidates:
+        if path.is_file() and os.access(str(path), os.X_OK):
+            return path.resolve()
+    raise UserError(
+        "Ruffle Handheld native player not found. Install Ruffle Handheld first "
+        "or set JJF_PLAYER to the native_v020 binary."
+    )
+
+
+def find_cursorfix(root):
+    override = os.environ.get("JJF_CURSORFIX")
+    candidates = []
+    if override:
+        candidates.append(Path(override))
+    for base in (root, Path("/roms"), Path("/storage/roms")):
+        candidates.extend([
+            base / "ports/rufflehandheld/runtime/core/native_v020/libruffle_cursorfix.aarch64.so",
+            base / "jijibao-flash/libruffle_cursorfix.aarch64.so",
+            base / "ports/rufflehandheld/runtime/core/native_multifile/libruffle_cursorfix.aarch64.so",
+        ])
+    for path in candidates:
+        if path.is_file():
+            return path.resolve()
+    return None
+
+
+def safe_game(root, swf_arg):
+    flash = root / "flash"
+    swf = Path(swf_arg)
+    if not swf.is_absolute():
+        swf = (flash / swf)
+    try:
+        swf = swf.resolve(strict=True)
+    except OSError:
+        raise UserError("SWF not found")
+    try:
+        rel = swf.relative_to(flash.resolve())
+    except ValueError:
+        # Accept a path explicitly under ROM root/flash only; never a sibling.
+        raise UserError("SWF must be inside " + str(flash))
+    if swf.suffix.lower() != ".swf" or not swf.is_file():
+        raise UserError("Not a local SWF file")
+    with swf.open("rb") as f:
+        header = f.read(8)
+    if len(header) != 8 or header[:3] not in (b"FWS", b"CWS", b"ZWS"):
+        raise UserError("Not a valid SWF header")
+    if any(p == ".." for p in rel.parts):
+        raise UserError("Invalid game path")
+    return swf, rel
+
+
+def prepare_profile(state):
+    profile = state / "profile"
+    state.mkdir(parents=True, exist_ok=True)
+    if not profile.exists():
+        shutil.copy2(HERE / "default.profile", profile)
+    return profile
+
+
+def apply_pending(state, log):
+    helper = HERE / "flash-saves.py"
+    if not (state / "restore.request").is_file():
+        return
+    try:
+        p = subprocess.run([sys.executable, str(helper), "apply-pending", str(state)],
+                           stdout=log, stderr=subprocess.STDOUT)
+        if p.returncode != 0:
+            log.write("restore apply-pending failed rc=%d\n" % p.returncode)
+            log.flush()
+    except OSError as exc:
+        log.write("restore helper failed: %s\n" % exc)
+        log.flush()
+
+
+def launch(args):
+    root = find_rom_root(args.rom_root)
+    movie, rel = safe_game(root, args.swf)
+    multi = movie.parent != (root / "flash").resolve()
+    flash_root = (root / "flash").resolve()
+    multi = movie.parent != flash_root
+    player = find_player(movie, root, multi)
+    cursorfix = find_cursorfix(root)
+    quick_menu = Path(os.environ.get("JJF_QUICK_MENU") or (HERE / "quick-menu.so"))
+    if not quick_menu.is_file():
+        raise UserError("quick-menu.so is missing from " + str(HERE))
+    profile_compiler = HERE / "compile-face-profile.py"
+    saves_helper = HERE / "flash-saves.py"
+    watcher = HERE / "flash-quit-watch"
+    for p in (profile_compiler, saves_helper, watcher):
+        if not p.is_file():
+            raise UserError("Missing launcher helper: " + p.name)
+    state_root = Path(os.environ.get("JJF_STATE") or (root / "jijibao-flash-data")).resolve()
+    state = state_root / "games" / hashlib.sha256(rel.as_posix().encode("utf8")).hexdigest()
+    storage = state / "storage"
+    state.mkdir(parents=True, exist_ok=True)
+    storage.mkdir(exist_ok=True)
+    profile = prepare_profile(state)
+    session = Path(tempfile.mkdtemp(prefix="jjf-", dir="/tmp" if Path("/tmp").is_dir() else None))
+    if any(c.isspace() for c in str(session)):
+        shutil.rmtree(session, ignore_errors=True)
+        raise UserError("Temporary path contains whitespace")
+    log_path = state / "session.log"
+    try:
+        if log_path.exists():
+            log_path.replace(state / "previous.log")
+    except OSError:
+        pass
+    log = log_path.open("a", encoding="utf8", errors="replace")
+    proc = None
+    watcher_proc = None
+    try:
+        log.write("%s launch %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), rel.name))
+        log.flush()
+        apply_pending(state, log)
+        data = session / "ruffle_data"
+        data.mkdir()
+        # Session keeps only links to the selected SWF and its own sibling assets.
+        for item in movie.parent.iterdir():
+            if item == movie or item.name.startswith("."):
+                continue
+            if movie.parent == (root / "flash").resolve() and item.suffix.lower() == ".swf":
+                continue
+            if item.name.lower() in ("movie.swf", "storage", "config.ron"):
+                raise UserError("Reserved asset name in game folder: " + item.name)
+            if item.is_symlink() or (item.is_dir() and any(p.is_symlink() for p in item.rglob("*"))):
+                raise UserError("Symlinks are not supported inside a game folder")
+            (data / item.name).symlink_to(item)
+        (data / "movie.swf").symlink_to(movie)
+        (data / "storage").symlink_to(storage, target_is_directory=True)
+        native_profile = session / "native.profile"
+        config_ron = session / "config.ron"
+        with native_profile.open("wb") as out:
+            cp = subprocess.run([sys.executable, str(profile_compiler), "--free-keys",
+                                 str(profile), str(config_ron)], stdout=out,
+                                stderr=subprocess.PIPE)
+        if cp.returncode != 0:
+            raise UserError("Profile rejected: " + (cp.stderr or b"").decode("utf8", "replace")[:240])
+        if config_ron.is_file():
+            shutil.copy2(config_ron, data / "config.ron")
+        else:
+            (data / "config.ron").write_text(
+                'Config(gamepad_config:{}, swf_url:None, swf_name:Some("movie.swf"))\n')
+        # Copy preload modules to a short, space-free private path.
+        qm = session / "qm.so"
+        shutil.copy2(quick_menu, qm)
+        preload = str(qm)
+        if cursorfix:
+            cf = session / "cursor.so"
+            shutil.copy2(cursorfix, cf)
+            preload += ":" + str(cf)
+        controller = os.environ.get("JJF_GAME_CONTROLLER_CONFIG") or CONTROLLER
+        env = os.environ.copy()
+        # ArkOS/ArkOS4Clone ES launches directly onto KMSDRM. ROCKNIX runs ES
+        # inside Sway/Wayland, so keep its Wayland environment and let SDL use it.
+        rocknix = root.as_posix().startswith("/storage/") or Path("/storage/.config").is_dir()
+        video_driver = os.environ.get("JJF_SDL_VIDEODRIVER")
+        if not video_driver:
+            video_driver = "wayland" if (rocknix and env.get("WAYLAND_DISPLAY")) else "kmsdrm"
+        if video_driver != "wayland":
+            env.pop("WAYLAND_DISPLAY", None)
+            env.pop("DISPLAY", None)
+        env.update({
+            "SDL_VIDEODRIVER": video_driver,
+            "SDL_AUDIODRIVER": os.environ.get("JJF_SDL_AUDIODRIVER", "alsa"),
+            "SDL_GAMECONTROLLERCONFIG": controller,
+            "RUFFLE_PROFILE": str(native_profile),
+            "FLASH_PILOT_FACE_PROFILE": str(profile),
+            "FLASH_SAVES": str(saves_helper),
+            "FLASH_GAME_TITLE": movie.stem,
+            "FLASH_SWF_NAME": movie.name,
+            "LD_PRELOAD": preload,
+            "PYTHONDONTWRITEBYTECODE": "1",
+        })
+        # Optional extra controller rows (e.g. another R36S pad revision).
+        extra = os.environ.get("JJF_EXTRA_CONTROLLER_CONFIG")
+        if extra:
+            env["SDL_GAMECONTROLLERCONFIG"] = controller + "\n" + extra
+        log.write("player=%s cursorfix=%s\n" % (player.name, "yes" if cursorfix else "no"))
+        log.flush()
+        proc = subprocess.Popen([str(player)], cwd=str(session), env=env,
+                                stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+        # Select+Start watcher is read-only on evdev and signals only this PID.
+        if proc.poll() is None:
+            try:
+                watcher_proc = subprocess.Popen(
+                    [sys.executable, str(watcher), str(proc.pid), "--comm", "ruffle-native"],
+                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+            except OSError as exc:
+                log.write("quit watcher failed: %s\n" % exc)
+                watcher_proc = None
+        while proc.poll() is None:
+            time.sleep(0.1)
+            if watcher_proc and watcher_proc.poll() is not None:
+                rc = watcher_proc.returncode
+                if rc == 1:
+                    # Combo sent; bound the wait and terminate only our child.
+                    deadline = time.monotonic() + 4.0
+                    while proc.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.08)
+                    if proc.poll() is None:
+                        proc.terminate()
+                else:
+                    log.write("quit watcher ended rc=%s (game can still exit via FN menu)\n" % rc)
+                    log.flush()
+                watcher_proc = None
+        rc = proc.returncode
+        log.write("player exit=%s\n" % rc)
+        log.flush()
+        return 0 if args.allow_nonzero or rc in (0, 143) else 0
+    except UserError:
+        raise
+    except Exception as exc:
+        log.write("launcher error: %s\n" % exc)
+        log.flush()
+        raise UserError(str(exc))
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=4)
+            except Exception:
+                proc.kill()
+                proc.wait()
+        if watcher_proc is not None and watcher_proc.poll() is None:
+            watcher_proc.terminate()
+            try:
+                watcher_proc.wait(timeout=2)
+            except Exception:
+                watcher_proc.kill()
+        try:
+            log.close()
+        except Exception:
+            pass
+        shutil.rmtree(session, ignore_errors=True)
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description="Jijibao Flash in-game menu launcher")
+    ap.add_argument("swf", help="SWF inside ROMROOT/flash")
+    ap.add_argument("--rom-root", default=None)
+    ap.add_argument("--allow-nonzero", action="store_true")
+    args = ap.parse_args(argv)
+
+    def stop(signum, frame):
+        raise SystemExit(128 + signum)
+    try:
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGINT, stop)
+    except Exception:
+        pass
+    try:
+        return launch(args)
+    except UserError as exc:
+        # ES/terminal only; no private paths or save contents.
+        sys.stderr.write("Jijibao Flash: %s\n" % exc)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

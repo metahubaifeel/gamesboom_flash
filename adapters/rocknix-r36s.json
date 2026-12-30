@@ -1,0 +1,14 @@
+{
+  "id": "rocknix-r36s",
+  "label": "R36S · ROCKNIX (Sway/Wayland)",
+  "package": "overlay",
+  "frontend": "EmulationStation top-level Flash",
+  "backend": "classic",
+  "renderer": "wayland",
+  "exit": "pad-chord",
+  "player": "/storage/roms/ports/rufflehandheld/runtime/core/native_v020/ruffle-native.aarch64",
+  "arch": "aarch64",
+  "status": "candidate",
+  "library": "../flash",
+  "state": "../jijibao-flash-data"
+}

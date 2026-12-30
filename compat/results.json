@@ -2,47 +2,64 @@
   {
     "device": "R36S / RK3326",
     "adapter": "arkos4clone",
-    "system": "ArkOS4Clone 20261008",
-    "frontend": "EmulationStation / Ports",
-    "runtime": "Ruffle Handheld rc4 / frozen native v0.7.7",
-    "renderer": "SDL2 KMSDRM (intended)",
+    "system": "ArkOS4Clone 20261008 (glibc 2.30, Python 3.7, SDL2 2.32, libSDL2_ttf 2.0.14)",
+    "frontend": "EmulationStation top-level Flash system",
+    "runtime": "Ruffle Handheld native_v020 + Jijibao quick-menu 0.2.0-alpha.1 (glibc max 2.27)",
+    "renderer": "SDL2 KMSDRM + libruffle_cursorfix single software pointer",
     "evidence": "build-only",
     "checked": [
-      "AArch64 turbo ELF: SDL2 imports only",
-      "host tests with temporary game and state trees",
-      "AArch64 turbo.so loaded in QEMU with synthetic SDL controller events; hold and toggle pulses verified"
+      "User previously launched Kingdom Rush through the old Ruffle Handheld base on this 62.5GB card; controller/axis events confirmed in the old log",
+      "quick-menu.so is AArch64, max GLIBC 2.27, and all 80 dynamic imports resolve against ArkOS SDL2/SDL2_ttf/glibc 2.30",
+      "Quick-menu host render regression covers home, bindings, pointer and new stick calibration/click-test pages",
+      "compile-face-profile.py and flash-saves.py pass under ArkOS Python 3.7 via qemu-aarch64",
+      "Profile compiler emits all 24 bindings; launch.py mock-player test verifies per-game state, profile isolation and traversal rejection",
+      "Package archive deterministic, contains no SWF/save/emulator binary"
     ],
     "not_checked": [
-      "Boot and real panel",
-      "Installer on external user card",
-      "Button labels and mouse pointer",
-      "Save after restart",
-      "Long multifile session",
-      "Return to ES on device"
+      "Cold boot and on-screen FN/Guide overlay on physical R36S with the new quick-menu.so",
+      "Physical ten-button mapping, L2/R2 Paddle2/Paddle3 mapping, pointer movement/click, brightness node, sound and save reload",
+      "Select+Start watcher and single-cursor result on the physical panel",
+      "Long multifile game and uninstall from a clean user card"
+    ],
+    "result": "partial",
+    "proof": "Build overlay/quick-menu.c with build-quick-menu.sh SYSROOT OUT; run tools/validate.py and python3 -m unittest discover -s tests -v. Existing real-device evidence is for the old base, not for the new overlay."
+  },
+  {
+    "device": "ROCKNIX R36S (RK3326)",
+    "adapter": "rocknix-r36s",
+    "system": "ROCKNIX Sway/Wayland",
+    "frontend": "EmulationStation top-level Flash (install-rocknix.sh adds system if absent)",
+    "runtime": "Ruffle Handheld native_v020 + Jijibao quick-menu 0.2.0-alpha.1",
+    "renderer": "SDL2 Wayland under Sway",
+    "evidence": "build-only",
+    "checked": [
+      "launch.py selects Wayland and preserves WAYLAND_DISPLAY when running from /storage/roms",
+      "Same AArch64 runtime and helper files packaged for /storage/roms",
+      "Install script backs up es_systems.cfg and adds only a scoped flash system if missing"
+    ],
+    "not_checked": [
+      "Actual ROCKNIX Sway/ES launch, panel, gamepad, brightness, audio, pointer and exit",
+      "ROCKNIX-specific controller database and font presence",
+      "External installation on a clean ROCKNIX card"
     ],
     "result": "candidate",
-    "proof": "Rebuild native/build.sh and run tests/test_launcher.py. Not a device play report. Also compile tests/pulse.c for AArch64 and load build/arm64.so with QEMU and an isolated development SDL library; dev SDL is not the target system ABI."
+    "proof": "Build-only; no ROCKNIX hardware run recorded for 0.2.0-alpha.1."
   },
   {
     "device": "x86_64 development host",
     "adapter": "linux",
     "system": "Linux / Xvfb",
-    "frontend": "launcher supervisor (no human GUI installation)",
+    "frontend": "desktop launcher (previous 0.1 desktop path retained)",
     "runtime": "Ruffle Desktop 0.6.0-stable cac5c99c",
     "renderer": "OpenGL / software",
     "evidence": "offscreen",
     "checked": [
       "Original FWS opens with profile CLI flags",
-      "Center RGB 16a67c",
-      "Player quits normally on Ctrl+Q; supervisor returns. Separate test observed bounded requested stop."
+      "Center RGB 16a67c read back",
+      "Player quits normally and supervisor returns"
     ],
     "not_checked": [
-      "Hardware gamepad",
-      "Audio",
-      "Long play",
-      "Human installer",
-      "Physical monitor",
-      "Gameplay save/reload"
+      "Hardware gamepad, audio, long play, physical monitor, save/reload"
     ],
     "result": "partial",
     "proof": "xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 python3 tests/desktop_smoke.py /path/to/ruffle"

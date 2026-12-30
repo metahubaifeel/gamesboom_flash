@@ -1,98 +1,156 @@
-import contextlib
 import hashlib
 import json
 import os
 from pathlib import Path
-import platform
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 from zipfile import ZipFile
-ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'tools'))
-from core import game_path, game_dir, get_adapter, load_profile, play, prepare, profile, session_lock, write_json
-from saves import backup, restore, recover, snapshots
-from probe import probe
-from pack import package
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+from probe import probe  # noqa: E402
+from tools.pack import package  # noqa: E402
+
 
 class Fixture(unittest.TestCase):
     def setUp(self):
-        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup); self.tmp=Path(t.name); os.environ.pop('JJF_STATE',None)
-        self.lib=self.tmp/'my library';self.lib.mkdir(); self.movie=self.lib/'a $; 无声.swf';self.movie.write_bytes(probe())
-        self.spec=get_adapter('linux');self.spec.update(library=self.lib,player=Path(sys.executable),state=self.tmp/'user data')
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.tmp = Path(t.name)
+        self.roms = self.tmp / "roms"
+        (self.roms / "flash").mkdir(parents=True)
+        self.movie = self.roms / "flash" / "probe.swf"
+        self.movie.write_bytes(probe())
+        self.noop = self.tmp / "noop.so"
+        cc = shutil.which("cc") or shutil.which("gcc")
+        if not cc:
+            self.skipTest("C compiler needed for no-op preload fixture")
+        src = self.tmp / "noop.c"
+        src.write_text("void jjf_noop(void) {}\n")
+        subprocess.check_call([cc, "-shared", "-fPIC", str(src), "-o", str(self.noop)])
+        self.state = self.tmp / "state"
+        self.env = os.environ.copy()
+        self.env.update({
+            "JJF_PLAYER": "/bin/true", "JJF_QUICK_MENU": str(self.noop),
+            "JJF_ROM_ROOT": str(self.roms), "JJF_STATE": str(self.state),
+            "JJF_SDL_VIDEODRIVER": "dummy", "JJF_SDL_AUDIODRIVER": "dummy",
+        })
 
-    def test_profile_reaches_actual_argv(self):
-        d=game_dir(self.spec,self.movie);p=load_profile(d);p['bindings']['east']='q';write_json(d/'profile.json',p)
-        with prepare(self.spec,self.movie.name) as (cmd,work,env,state):
-            self.assertIn('east=q',cmd);self.assertEqual(cmd[-1],str(self.movie));self.assertEqual(cmd.count('-B'),7)
-            self.assertEqual(cmd[cmd.index('--save-directory')+1],str(d/'saves'))
-        self.assertFalse(work.exists());self.assertEqual(self.movie.read_bytes(),probe())
+    def run_launch(self, swf, env=None):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "overlay/launch.py"), "--rom-root", str(self.roms), str(swf)],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env or self.env, timeout=20)
 
-    def test_traversal_and_unknown_profile(self):
-        outside=self.tmp/'outside.swf';outside.write_bytes(probe());(self.lib/'alias.swf').symlink_to(outside)
-        for s in ['../outside.swf','alias.swf']:
-            with self.assertRaises(ValueError):game_path(self.lib,s)
-        with self.assertRaises(ValueError):profile({'schema':2})
-        p=load_profile(self.tmp);p['bindings']['start']='space'
-        with self.assertRaises(ValueError):profile(p)
+    def test_profile_compiler_emits_all_24_rows_and_config(self):
+        out = self.tmp / "native.profile"
+        ron = self.tmp / "config.ron"
+        with out.open("wb") as f:
+            subprocess.run([sys.executable, str(ROOT / "overlay/compile-face-profile.py"),
+                            "--free-keys", str(ROOT / "overlay/default.profile"), str(ron)],
+                           stdout=f, check=True)
+        vals = dict(line.split("=", 1) for line in out.read_text().splitlines())
+        expected = {"south","east","west","north","left_trigger","r1_vk","l2_vk","r2_vk","l3_vk","r3_vk",
+                    "select_tap","start_tap","pad_up_vk","pad_down_vk","pad_left_vk","pad_right_vk",
+                    "stick_up_vk","stick_down_vk","stick_left_vk","stick_right_vk",
+                    "right_stick_up_vk","right_stick_down_vk","right_stick_left_vk","right_stick_right_vk"}
+        self.assertTrue(expected <= set(vals))
+        self.assertEqual(vals["pointer_mode"], "2")
+        self.assertEqual(vals["l2_vk"], "241")
+        self.assertEqual(vals["r2_vk"], "242")
+        self.assertIn('"dpad-up": 38', ron.read_text())
 
-    def test_isolation_and_lock(self):
-        a=game_dir(self.spec,self.lib/'first'/'main.swf');b=game_dir(self.spec,self.lib/'second'/'main.swf');self.assertNotEqual(a,b)
-        with session_lock(a):
-            with self.assertRaises(ValueError),session_lock(a): pass
-            with session_lock(b):pass
-        with session_lock(a):pass
+    def test_launch_creates_isolated_state_and_applies_pending_restore(self):
+        r = self.run_launch(self.movie)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rel = self.movie.relative_to(self.roms / "flash").as_posix()
+        game = self.state / "games" / hashlib.sha256(rel.encode()).hexdigest()
+        self.assertTrue((game / "profile").is_file())
+        self.assertTrue((game / "storage").is_dir())
+        self.assertTrue((game / "session.log").is_file())
+        # A per-game profile edit is preserved across launches.
+        p = (game / "profile").read_text()
+        (game / "profile").write_text(p.replace("pointer_source=right_stick", "pointer_source=none"))
+        r2 = self.run_launch(self.movie)
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertIn("pointer_source=none", (game / "profile").read_text())
+        # Second game gets a different state namespace.
+        (self.roms / "flash" / "第二游戏.swf").write_bytes(probe())
+        r3 = self.run_launch(self.roms / "flash" / "第二游戏.swf")
+        self.assertEqual(r3.returncode, 0, r3.stderr)
+        self.assertEqual(len(list((self.state / "games").iterdir())), 2)
 
-    def test_backup_integrity_and_restore(self):
-        f=self.tmp/'game'; save=f/'saves'/'local';save.parent.mkdir(parents=True);save.write_bytes(b'fixture one')
-        a=backup(f);save.write_bytes(b'fixture two');restore(f,a);self.assertEqual(save.read_bytes(),b'fixture one');self.assertEqual(len(snapshots(f)),2)
-        (a/'data'/'local').write_bytes(b'bad')
-        with self.assertRaises(ValueError):restore(f,a)
-        self.assertEqual(save.read_bytes(),b'fixture one')
-        save.parent.rename(f/'.before-restore');recover(f);self.assertTrue(save.exists())
+    def test_launch_rejects_outside_reserved_and_bad_header(self):
+        outside = self.tmp / "outside.swf"
+        outside.write_bytes(probe())
+        r = self.run_launch(outside)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn(b"inside", r.stderr)
+        bad = self.roms / "flash" / "bad.swf"
+        bad.write_bytes(b"not-flash")
+        self.assertEqual(self.run_launch(bad).returncode, 2)
+        bundle = self.roms / "flash" / "bundle"
+        bundle.mkdir()
+        (bundle / "main.swf").write_bytes(probe())
+        (bundle / "storage").write_bytes(b"reserved")
+        r = self.run_launch(bundle / "main.swf")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn(b"Reserved", r.stderr)
 
-    def test_desktop_refuses_turbo(self):
-        d=game_dir(self.spec,self.movie);p=load_profile(d);p['turbo']['east']='hold';write_json(d/'profile.json',p)
-        with self.assertRaisesRegex(ValueError,'Turbo unavailable'),prepare(self.spec,self.movie.name):pass
-
-    def test_classic_isolated_session(self):
-        spec=get_adapter('arkos4clone'); spec.update(library=self.lib,state=self.spec['state'],arch=platform.machine(),multi=Path(sys.executable),multi_digest=hashlib.sha256(Path(sys.executable).read_bytes()).hexdigest())
-        bundle=self.lib/'bundle';bundle.mkdir(); m=bundle/'main.swf';m.write_bytes(probe());asset=bundle/'side.txt';asset.write_text('fixture')
-        with prepare(spec,'bundle/main.swf') as (cmd,work,env,folder):
-            data=work/'ruffle_data';self.assertEqual((data/'movie.swf').resolve(),m);self.assertEqual((data/'side.txt').resolve(),asset);self.assertEqual((data/'storage').resolve(),folder/'saves');self.assertIn('"dpad-up":38',(data/'config.ron').read_text());self.assertNotIn('"select"',(data/'config.ron').read_text())
-        (bundle/'storage').mkdir()
-        with self.assertRaisesRegex(ValueError,'Reserved'),prepare(spec,'bundle/main.swf'): pass
-        spec['multi_digest']='0'*64
-        with self.assertRaisesRegex(ValueError,'Unrecognized'),prepare(spec,'bundle/main.swf'):pass
-
-    def test_failure_returns_and_does_not_log_paths(self):
-        if os.name!='posix':self.skipTest('POSIX fixture')
-        self.spec['player']=Path('/bin/false')
-        with self.assertRaisesRegex(ValueError,'Player exited'):play(self.spec,self.movie.name)
-        data=(game_dir(self.spec,self.movie)/'last-run.json').read_text();self.assertNotIn(self.movie.name,data);self.assertEqual(json.loads(data)['returncode'],1)
-
-    def test_deterministic_archives(self):
-        for target in ['linux','windows','macos','source']:
-            a=package(target,self.tmp/'a');b=package(target,self.tmp/'b');self.assertEqual(a.read_bytes(),b.read_bytes())
+    def test_archive_determinism_and_manifest(self):
+        for target in ("arkos", "arkos4clone", "rocknix-r36s", "linux", "windows", "macos", "source"):
+            a = package(target, self.tmp / "a")
+            b = package(target, self.tmp / "b")
+            self.assertEqual(a.read_bytes(), b.read_bytes(), target)
             with ZipFile(a) as z:
-                self.assertIsNone(z.testzip()); manifest=json.loads(z.read('jijibao-flash/BUILD.json'));self.assertFalse(manifest['emulator_included']);self.assertEqual(set(manifest['files'])|{'jijibao-flash/BUILD.json'},set(z.namelist()))
-                for name,digest in manifest['files'].items(): self.assertEqual(hashlib.sha256(z.read(name)).hexdigest(),digest)
-                self.assertFalse(any(p.lower().endswith(('.swf','.sol','.sav','.exe')) or '/.git/' in p for p in z.namelist()))
+                self.assertIsNone(z.testzip())
+                names = set(z.namelist())
+                manifest = json.loads(z.read("jijibao-flash/BUILD.json"))
+                self.assertFalse(manifest["emulator_included"])
+                self.assertEqual(set(manifest["files"]) | {"jijibao-flash/BUILD.json"}, names)
+                for name, digest in manifest["files"].items():
+                    self.assertEqual(hashlib.sha256(z.read(name)).hexdigest(), digest, name)
+                self.assertFalse(any(n.lower().endswith((".swf", ".sol", ".sav")) for n in names), target)
+                if target in ("arkos", "arkos4clone", "rocknix-r36s"):
+                    self.assertIn("jijibao-flash/quick-menu.so", names)
+                    self.assertIn("jijibao-flash/launch.py", names)
+                    self.assertFalse(any(n.startswith("ports/") for n in names), "no Ports entry in top-level Flash package")
+                    installer = "install-rocknix.sh" if target == "rocknix-r36s" else "install-arkos.sh"
+                    self.assertIn("jijibao-flash/" + installer, names)
+                if target == "source":
+                    self.assertIn("jijibao-flash/overlay/quick-menu.c", names)
+                    self.assertIn("jijibao-flash/prebuilt/quick-menu.so", names)
 
-    def test_copy_on_card_uninstall_inventory(self):
-        module=os.environ.get('JJF_TEST_ARM_MODULE');
-        if not module:self.skipTest('supply actual cross-built module to exercise card package')
-        archive=package('arkos4clone',self.tmp/'a',Path(module));copy=package('arkos4clone',self.tmp/'b',Path(module));self.assertEqual(archive.read_bytes(),copy.read_bytes());root=self.tmp/'EASYROMS';ports=root/'ports';ports.mkdir(parents=True);old=ports/'Ruffle Handheld.sh';old.write_bytes(b'original');saved=root/'jijibao-flash-data';saved.mkdir();marker=saved/'player-data';marker.write_bytes(b'fixture')
+    def test_prebuilt_overlay_abi_and_version_ceiling(self):
+        so = ROOT / "prebuilt/quick-menu.so"
+        out = subprocess.check_output(["readelf", "-h", str(so)], text=True)
+        self.assertIn("AArch64", out)
+        versions = set()
+        vt = subprocess.check_output(["readelf", "-V", str(so)], text=True)
+        import re
+        versions = set(re.findall(r"GLIBC_(\d+)\.(\d+)", vt))
+        self.assertTrue(versions)
+        self.assertTrue(all((int(a), int(b)) <= (2, 30) for a, b in versions), versions)
+        dyn = subprocess.check_output(["readelf", "--dyn-syms", "-W", str(so)], text=True)
+        self.assertNotIn("__isoc23_", dyn)
+
+    def test_arkos_uninstall_preserves_other_card_files(self):
+        archive = package("arkos4clone", self.tmp / "dist")
+        card = self.tmp / "EASYROMS"
+        (card / "flash").mkdir(parents=True)
+        (card / "flash" / "my.swf").write_bytes(probe())
+        (card / "ports").mkdir()
+        (card / "ports" / "other.sh").write_text("#!/bin/sh\n")
         with ZipFile(archive) as z:
-            self.assertTrue(all(n.startswith('ports/jijibao-flash/') or n=='ports/Jijibao Flash.sh' for n in z.namelist()));z.extractall(root)
-        self.assertEqual((ports/'Jijibao Flash.sh').read_text().splitlines()[-1],'if python3 handheld.py arkos4clone 2>"$status"; then rm -f "$status"; else exit 1; fi')
-        module_bytes=Path(module).read_bytes(); self.assertEqual(module_bytes[:6],b'\x7fELF\x02\x01'); self.assertEqual(int.from_bytes(module_bytes[18:20],'little'),183)
-        self.assertEqual((ports/'Jijibao Flash.sh').read_text().splitlines()[-1],'if python3 handheld.py arkos4clone 2>"$status"; then rm -f "$status"; else exit 1; fi')
-        module_bytes=Path(module).read_bytes(); self.assertEqual(module_bytes[:6],b'\x7fELF\x02\x01'); self.assertEqual(int.from_bytes(module_bytes[18:20],'little'),183)
-        self.assertEqual((ports/'Jijibao Flash.sh').read_text().splitlines()[-1],'if python3 handheld.py arkos4clone 2>"$status"; then rm -f "$status"; else exit 1; fi')
-        module_bytes=Path(module).read_bytes(); self.assertEqual(module_bytes[:6],b'\x7fELF\x02\x01'); self.assertEqual(int.from_bytes(module_bytes[18:20],'little'),183)
-        self.assertEqual((ports/'Jijibao Flash.sh').read_text().splitlines()[-1],'if python3 handheld.py arkos4clone 2>"$status"; then rm -f "$status"; else exit 1; fi')
-        module_bytes=Path(module).read_bytes(); self.assertEqual(module_bytes[:6],b'\x7fELF\x02\x01'); self.assertEqual(int.from_bytes(module_bytes[18:20],'little'),183)
-        new=ports/'jijibao-flash';spec=get_adapter('arkos4clone',new);self.assertEqual(spec['library'],root/'flash');self.assertEqual(spec['state'],saved)
-        import shutil
-        shutil.rmtree(new);(ports/'Jijibao Flash.sh').unlink();self.assertEqual(list(ports.iterdir()),[old]);self.assertEqual(old.read_bytes(),b'original');self.assertEqual(marker.read_bytes(),b'fixture')
+            z.extractall(card)
+        self.assertTrue((card / "jijibao-flash/quick-menu.so").is_file())
+        shutil.rmtree(card / "jijibao-flash")
+        self.assertEqual((card / "flash" / "my.swf").read_bytes(), probe())
+        self.assertEqual((card / "ports" / "other.sh").read_text(), "#!/bin/sh\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

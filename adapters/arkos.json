@@ -1,0 +1,14 @@
+{
+  "id": "arkos",
+  "label": "R36S · ArkOS",
+  "package": "overlay",
+  "frontend": "EmulationStation top-level Flash",
+  "backend": "classic",
+  "renderer": "kmsdrm",
+  "exit": "pad-chord",
+  "player": "/roms/ports/rufflehandheld/runtime/core/native_v020/ruffle-native.aarch64",
+  "arch": "aarch64",
+  "status": "candidate",
+  "library": "../flash",
+  "state": "../jijibao-flash-data"
+}

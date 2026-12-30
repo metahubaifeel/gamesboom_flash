@@ -1,7 +1,7 @@
 {
   "id": "arkos4clone",
   "label": "R36S · ArkOS4Clone 20261008",
-  "package": "ports-arm64",
+  "package": "overlay",
   "frontend": "EmulationStation / Ports",
   "backend": "classic",
   "renderer": "kmsdrm",
