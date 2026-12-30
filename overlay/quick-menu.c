@@ -1237,8 +1237,12 @@ static bool right_event(const SDL_Event *e){return e->type==SDL_CONTROLLERAXISMO
 static void track_right(const SDL_Event *e){if(e->caxis.axis==SDL_CONTROLLER_AXIS_RIGHTX)raw_right.x=e->caxis.value;else raw_right.y=e->caxis.value;}
 static bool right_centered(void){return abs(raw_right.x)<=STICK_CENTER && abs(raw_right.y)<=STICK_CENTER;}
 static void stick_edge(SDL_Event e,int dir,bool on){
-    if(on && !stick_down[dir]){stick_down[dir]=idx[STICK_ROW+dir]+1;queue_binding(e,stick_down[dir]-1,true);}
-    else if(!on && stick_down[dir]){queue_binding(e,stick_down[dir]-1,false);stick_down[dir]=0;}
+    if(on && !stick_down[dir]){stick_down[dir]=idx[STICK_ROW+dir]+1;
+        fprintf(stderr,"[in] stick dir=%d down key=%d\n",dir,stick_down[dir]-1);
+        queue_binding(e,stick_down[dir]-1,true);}
+    else if(!on && stick_down[dir]){queue_binding(e,stick_down[dir]-1,false);
+        fprintf(stderr,"[in] stick dir=%d up key=%d\n",dir,stick_down[dir]-1);
+        stick_down[dir]=0;}
 }
 static void stick_motion(SDL_Event e){
     int first=right_event(&e)?4:0,v=e.caxis.value;
@@ -1604,7 +1608,11 @@ int SDL_PollEvent(SDL_Event *e){
             SDL_Event original=*e;pulse_cancel(original);pending[pend_n++]=original;continue;
         }
         if(left_event(e)){track_left(e);if(raw_left.wait_center){if(centered())raw_left.wait_center=false;continue;}}
-        if(right_event(e)){track_right(e);if(raw_right.wait_center){if(right_centered())raw_right.wait_center=false;continue;}}
+        if(right_event(e)){track_right(e);
+            static int rstick_on;
+            int act=(abs(raw_right.x)>12000 || abs(raw_right.y)>12000);
+            if(act!=rstick_on){fprintf(stderr,"[in] rstick %s x=%d y=%d\n",act?"move":"center",raw_right.x,raw_right.y);rstick_on=act;}
+            if(raw_right.wait_center){if(right_centered())raw_right.wait_center=false;continue;}}
         if(e->type==SDL_MOUSEMOTION){if(mouse_src)continue;mx=e->motion.x;my=e->motion.y;positioned=true;}
         if(e->type==SDL_CONTROLLERAXISMOTION){int a=e->caxis.axis;
             bool left=a==SDL_CONTROLLER_AXIS_LEFTX||a==SDL_CONTROLLER_AXIS_LEFTY;
@@ -1617,6 +1625,7 @@ int SDL_PollEvent(SDL_Event *e){
         if((e->type==SDL_JOYBUTTONDOWN || e->type==SDL_JOYBUTTONUP) && e->jbutton.button==10)continue;
         if(e->type!=SDL_CONTROLLERBUTTONDOWN && e->type!=SDL_CONTROLLERBUTTONUP)return rc;
         Uint8 b=e->cbutton.button;if(b>=SDL_CONTROLLER_BUTTON_MAX)return rc;
+        fprintf(stderr,"[in] button b=%d %s which=%d\n",b,e->type==SDL_CONTROLLERBUTTONDOWN?"down":"up",e->cbutton.which);
         if(b==SDL_CONTROLLER_BUTTON_GUIDE){
             if(e->type==SDL_CONTROLLERBUTTONUP)guide_held=false;
             else if(!guide_held){ guide_held=true;if(modal(e,e->cbutton.which))return 1; }

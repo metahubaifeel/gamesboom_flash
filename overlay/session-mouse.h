@@ -15,6 +15,7 @@ static void mouse_stop_motion(void){axes[0]=axes[1]=0;dirs=0;mouse_tick=SDL_GetT
 static bool mouse_position(void){SDL_Window *w=SDL_GL_GetCurrentWindow();if(!w)return false;if(!positioned){int width,height;SDL_GetWindowSize(w,&width,&height);mx=width/2;my=height/2;positioned=true;}return true;}
 static void mouse_button(SDL_Event *e,int action,bool press){
     mouse_position();Uint8 button=action==MOUSE_LEFT_ACTION?SDL_BUTTON_LEFT:SDL_BUTTON_RIGHT;
+    fprintf(stderr,"[in] click %s %s at %.0f,%.0f\n",action==MOUSE_LEFT_ACTION?"left":"right",press?"down":"up",mx,my);
     if(press)click_mask|=SDL_BUTTON(button);else click_mask&=~SDL_BUTTON(button);
     SDL_zero(*e);e->type=press?SDL_MOUSEBUTTONDOWN:SDL_MOUSEBUTTONUP;e->button.timestamp=SDL_GetTicks();SDL_Window *w=SDL_GL_GetCurrentWindow();e->button.windowID=w?SDL_GetWindowID(w):0;e->button.state=press?SDL_PRESSED:SDL_RELEASED;e->button.button=button;e->button.clicks=1;e->button.x=(int)mx;e->button.y=(int)my;
 }
