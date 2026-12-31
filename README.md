@@ -8,19 +8,19 @@
 简体中文 | [English](README.en.md)
 
 **在 R36S 掌机和 Windows / macOS / Linux 电脑上运行本地 Flash（SWF）游戏的统一启动器。**  
-不刷机，不改系统全局输入，不捆绑游戏和播放器；一个项目同时提供掌机顶层 Flash 入口、游戏内 FN 菜单和桌面启动器。
+不刷机，不改系统全局输入，不捆绑游戏；一个项目同时提供掌机顶层 Flash 入口、游戏内 FN 菜单和桌面启动器。
 
-[下载 0.4.0-alpha.1](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.1) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.1/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
+[下载 0.4.0-alpha.2](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.2) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.2/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
 
 ## 项目定位
 
 - 掌机：EmulationStation 顶层 **Gamesboom Flash** 分类启动游戏；游戏内 **FN / Guide** 打开控制台风格菜单，管理按键映射、连发、鼠标指针、摇杆死区/曲线、亮度、音量、文件备份与可靠退出。
 - 桌面：纯 Python 标准库启动器（Tk），自动检测 Ruffle Desktop，管理游戏库、每个游戏的按键/连发和文件备份。
-- 不修改系统全局输入映射，不打包 SWF、ROM、存档、BIOS 或 Ruffle 二进制。
+- 不修改系统全局输入映射，不打包 SWF、ROM、存档、BIOS；ArkOS/ArkOS4Clone 包附带带许可证的 `player/ruffle-native-keys` 键盘兼容播放器（见 [播放器说明](docs/arkos4clone-player.md)）。
 
 ## 当前状态与真实证据
 
-当前版本：**0.4.0-alpha.1**（预发布，UI 重做版本）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
+当前版本：**0.4.0-alpha.2**（预发布，修复掌机键盘输入与 BvS 默认按键）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
 
 | 项目 | 当前状态 | 证据 |
 |---|---|---|
@@ -39,7 +39,7 @@
 | **Windows 10/11** | [最新版](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) 里的 `gamesboom_flash-*-windows.zip` | Python 3（勾选 Add python.exe to PATH）+ 官方 [Ruffle Desktop](https://ruffle.rs/#downloads) | 解压 → 双击 **`Launch.cmd`** → 选游戏库 → 打开详情 → 开始游戏 |
 | **macOS** | `gamesboom_flash-*-macos.zip` | Python 3 + Ruffle Desktop | 解压 → 双击 **`Launch.command`**（首次被拦时右键“打开”） |
 | **Linux** | `gamesboom_flash-*-linux.zip` | `python3-tk`（Ubuntu/Debian：`sudo apt install python3-tk`）+ Ruffle Desktop | 解压 → 运行 **`Launch.sh`** |
-| **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` 或 `-arkos.zip` | 卡里已有 Ruffle Handheld 原生播放器 | 关机取卡，把包里的 `gamesboom_flash/` 解压到 **EASYROMS 根目录**；普通 ArkOS 卡首次执行一次 `gamesboom_flash/install-arkos.sh`；插卡开机，在顶层 **Gamesboom Flash** 选游戏 |
+| **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` 或 `-arkos.zip` | 卡里已有 Ruffle Handheld 目录（包内已附 `player/ruffle-native-keys`） | 关机取卡，把包里的 `gamesboom_flash/` 解压到 **EASYROMS 根目录**；普通 ArkOS 卡首次执行一次 `gamesboom_flash/install-arkos.sh`；插卡开机，在顶层 **Gamesboom Flash** 选游戏 |
 | **R36S · ROCKNIX** | `gamesboom_flash-*-rocknix-r36s.zip` | 卡里已有 Ruffle Handheld 原生播放器 | 解压 `gamesboom_flash/` 到 `/storage/roms/`，首次执行一次 `gamesboom_flash/install-rocknix.sh` |
 | Android / iOS / 其他掌机 | 暂未提供 | — | 未适配；欢迎按 [适配说明](docs/adapter.md) 贡献 |
 
@@ -157,7 +157,7 @@ python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name 
 
 ## 兼容性
 
-完整逐项记录与证据等级见 [compat/results.json](compat/results.json)。`build-only` 仅表示代码可构建/编译，`offscreen` 表示宿主渲染或测试通过，`hardware` 表示在实体设备上验收；未达到 `hardware` 的项目不写成稳定通过。播放器使用 Ruffle Handheld 原生 `native_v020`/多文件构建，并通过 SHA-256 固定；项目不重新分发 Ruffle 二进制。
+完整逐项记录与证据等级见 [compat/results.json](compat/results.json)。`build-only` 仅表示代码可构建/编译，`offscreen` 表示宿主渲染或测试通过，`hardware` 表示在实体设备上验收；未达到 `hardware` 的项目不写成稳定通过。播放器使用 Ruffle Handheld 原生 `native_v020`/多文件构建，并通过 SHA-256 固定；ArkOS/ArkOS4Clone 包额外附带带许可证的 `player/ruffle-native-keys`，详见 [播放器说明](docs/arkos4clone-player.md)。
 
 动效与可访问性：页面切换使用共享元素转场与 30ms 错峰入场，token 见 `motion.py` / `overlay/motion.h`；设置 `GAMESBOOM_REDUCED_MOTION=1`（或 `FLASH_REDUCED_MOTION=1`）可关闭全部动效。
 
@@ -177,7 +177,7 @@ cc -std=gnu11 -O2 -Ioverlay overlay/test-menu-pages.c ... -o /tmp/test-menu-page
 
 欢迎提交机型适配、兼容性记录、翻译和 UI/交互改进；请先读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 Issue/PR 模板：
 
-- 不提交游戏、ROM、存档、BIOS、字体或 Ruffle 二进制。
+- 不提交游戏、ROM、存档、BIOS、字体；仅允许带许可证与校验和的掌机兼容播放器（`player/`）。
 - 只通过 `adapters/` 与 `compat/results.json` 添加设备支持，并在 PR 中写清验证环境、命令与证据等级。
 - 新增 UI 请复用 `overlay/ui-kit.h`（掌机覆盖层）或 `ui_kit.py`（Python 启动器）的 token 和组件，不另起一套颜色/圆角/间距。
 

@@ -71,6 +71,22 @@ class Fixture(unittest.TestCase):
         vals = dict(line.split("=", 1) for line in out.read_text().splitlines())
         self.assertEqual(vals["south"], str(74 | (241 << 8)))
 
+    def test_bvs_preset_is_seeded_only_when_profile_missing(self):
+        bvs = self.roms / "flash" / "死神VS火影2.6.swf"
+        bvs.write_bytes(probe())
+        r = self.run_launch(bvs)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rel = bvs.relative_to(self.roms / "flash").as_posix()
+        game = self.state / "games" / hashlib.sha256(rel.encode()).hexdigest()
+        profile = game / "profile"
+        text = profile.read_text()
+        self.assertIn("pad_up_vk=38+87", text)
+        self.assertIn("pad_down_vk=40+83", text)
+        profile.write_text(text.replace("pad_up_vk=38+87", "pad_up_vk=38"))
+        r2 = self.run_launch(bvs)
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertIn("pad_up_vk=38\n", profile.read_text())
+
     def test_launch_creates_isolated_state_and_applies_pending_restore(self):
         r = self.run_launch(self.movie)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -126,16 +142,23 @@ class Fixture(unittest.TestCase):
                     self.assertIn("gamesboom_flash/quick-menu.so", names)
                     self.assertIn("gamesboom_flash/arrowcursor.so", names)
                     self.assertIn("gamesboom_flash/launch.py", names)
+                    self.assertIn("gamesboom_flash/presets/bvs26.profile", names)
                     self.assertIn("gamesboom_flash/theme/epic/flash/theme.xml", names)
                     self.assertIn("gamesboom_flash/boot/boot-01.bmp", names)
                     self.assertFalse(any(n.startswith("ports/") for n in names), "no Ports entry in top-level Flash package")
                     installer = "install-rocknix.sh" if target == "rocknix-r36s" else "install-arkos.sh"
                     self.assertIn("gamesboom_flash/" + installer, names)
+                    if target in ("arkos", "arkos4clone"):
+                        self.assertIn("gamesboom_flash/player/ruffle-native-keys", names)
+                        self.assertIn("gamesboom_flash/player/LICENSE.Ruffle-Handheld.txt", names)
+                    else:
+                        self.assertNotIn("gamesboom_flash/player/ruffle-native-keys", names)
                 if target == "source":
                     self.assertIn("gamesboom_flash/overlay/quick-menu.c", names)
                     self.assertIn("gamesboom_flash/overlay/arrowcursor.c", names)
                     self.assertIn("gamesboom_flash/prebuilt/quick-menu.so", names)
                     self.assertIn("gamesboom_flash/prebuilt/arrowcursor.so", names)
+                    self.assertIn("gamesboom_flash/player/ruffle-native-keys", names)
 
     def test_prebuilt_overlay_abi_and_version_ceiling(self):
         so = ROOT / "prebuilt/quick-menu.so"

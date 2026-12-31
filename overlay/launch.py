@@ -109,11 +109,19 @@ def safe_game(root, swf_arg):
     return swf, rel
 
 
-def prepare_profile(state):
+PRESET_PROFILES = {"死神VS火影2.6.swf": "bvs26.profile"}
+
+
+def prepare_profile(state, movie_name=None):
     profile = state / "profile"
     state.mkdir(parents=True, exist_ok=True)
     if not profile.exists():
-        shutil.copy2(HERE / "default.profile", profile)
+        preset = PRESET_PROFILES.get(movie_name or "")
+        preset_path = ASSETS / "presets" / preset if preset else None
+        if preset_path is not None and preset_path.is_file():
+            shutil.copy2(preset_path, profile)
+        else:
+            shutil.copy2(HERE / "default.profile", profile)
     return profile
 
 
@@ -281,7 +289,7 @@ def launch(args):
     storage = state / "storage"
     state.mkdir(parents=True, exist_ok=True)
     storage.mkdir(exist_ok=True)
-    profile = prepare_profile(state)
+    profile = prepare_profile(state, movie.name)
     session = Path(tempfile.mkdtemp(prefix="jjf-", dir="/tmp" if Path("/tmp").is_dir() else None))
     if any(c.isspace() for c in str(session)):
         shutil.rmtree(session, ignore_errors=True)

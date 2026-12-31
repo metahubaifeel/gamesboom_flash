@@ -17,7 +17,7 @@ DESKTOP_TARGETS = ("linux", "windows", "macos")
 DOCS = (
     "README.md", "README.en.md", "LICENSE", "THIRD_PARTY.md", "VERSION",
     "VERSIONING.md", "CONTRIBUTING.md", "docs/acceptance.md", "docs/adapter.md", "docs/performance.md",
-    "compat/results.json", "docs/ui.md",
+    "compat/results.json", "docs/ui.md", "docs/arkos4clone-player.md",
 )
 OVERLAY = (
     "overlay/launch.py", "overlay/compile-face-profile.py", "overlay/flash-saves.py",
@@ -26,9 +26,14 @@ OVERLAY = (
     "overlay/install-card-extras.sh", "overlay/rotate-boot-logo.sh",
     "overlay/sync_gamelist.py", "overlay/sync-gamelist.sh", "overlay/add_game.py",
     "prebuilt/quick-menu.so", "prebuilt/arrowcursor.so",
+    "presets/bvs26.profile",
     "theme/epic/flash/theme.xml", "theme/epic/poster.jpg", "theme/epic/controller.png",
     "theme/ui/icons/gamesboom-mark.svg",
 )
+ARKOS_PLAYER_FILES = (
+    "player/ruffle-native-keys", "player/LICENSE.Ruffle-Handheld.txt",
+)
+PRESERVE_PREFIXES = ("theme/", "presets/", "player/")
 DESKTOP_FILES = (
     "core.py", "backends.py", "saves.py", "desktop.pyw", "ui_kit.py", "motion.py", "i18n.py", "entries/desktop.sh",
     "tests/probe.py", "tests/desktop_smoke.py",
@@ -73,7 +78,7 @@ def archive(files, target, out):
         for name, data in sorted(files.items()):
             zi = zipfile.ZipInfo(name, (2000, 1, 1, 0, 0, 0))
             zi.create_system = 3
-            exe = name.endswith((".sh", ".py", ".so", ".command", ".pyw"))
+            exe = name.endswith((".sh", ".py", ".so", ".command", ".pyw", "ruffle-native-keys"))
             zi.external_attr = (stat.S_IFREG | (0o755 if exe else 0o644)) << 16
             z.writestr(zi, data)
     return dest
@@ -84,8 +89,11 @@ def package(target, out):
     if target in OVERLAY_TARGETS:
         files = {}
         for name in OVERLAY:
-            dest = name if name.startswith("theme/") else Path(name).name
+            dest = name if name.startswith(PRESERVE_PREFIXES) else Path(name).name
             files["gamesboom_flash/" + dest] = checked(name)
+        if target in ("arkos", "arkos4clone"):
+            for name in ARKOS_PLAYER_FILES:
+                files["gamesboom_flash/" + name] = checked(name)
         for doc in DOCS:
             files["gamesboom_flash/" + Path(doc).name] = checked(doc)
         files["gamesboom_flash/" + OVERLAY_TARGETS[target]] = checked("overlay/" + OVERLAY_TARGETS[target])
@@ -117,7 +125,7 @@ def package(target, out):
         return archive(files, target, out)
     if target == "source":
         files = {}
-        names = set(DOCS) | set(OVERLAY) | set(DESKTOP_FILES) | set(SOURCE_EXTRA)
+        names = set(DOCS) | set(OVERLAY) | set(ARKOS_PLAYER_FILES) | set(DESKTOP_FILES) | set(SOURCE_EXTRA)
         names |= {"adapters/" + t + ".json" for t in DESKTOP_TARGETS + ("arkos", "arkos4clone", "rocknix-r36s")}
         for name in sorted(names):
             files["gamesboom_flash/" + name] = checked(name)

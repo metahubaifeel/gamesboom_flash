@@ -1,6 +1,6 @@
 # Contributing / 贡献
 
-Start in this repository only. No ROM collections, user profiles, upstream binaries, firmware images or credentials are needed. Requirements: Python 3.7+ on devices; use Python 3.10+ on a Linux build host, SDL2 development headers/runtime, Cairo and a C compiler. Cross packaging needs an AArch64 Linux compiler. Code and docs contributed here use the MIT license; do not submit third-party code without notices/provenance.
+Start in this repository only. No ROM collections, user profiles, firmware images or credentials are needed; the only bundled third-party executable is the documented, licensed ArkOS player under `player/`. Requirements: Python 3.7+ on devices; use Python 3.10+ on a Linux build host, SDL2 development headers/runtime, Cairo and a C compiler. Cross packaging needs an AArch64 Linux compiler. Code and docs contributed here use the MIT license; do not submit third-party code without notices/provenance.
 
 From the repository root, on a Linux development machine:
 

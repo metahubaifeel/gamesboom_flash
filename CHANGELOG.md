@@ -3,6 +3,22 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.2] - 2027-01-01
+
+### Fixed
+
+- Bundled the ArkOS/ArkOS4Clone keyboard-capable Ruffle Handheld player
+  `player/ruffle-native-keys` (SHA-256 `895b103b...`, GLIBC <= 2.30). The
+  stock `ruffle-native.aarch64` drops synthesized SDL keyboard events, which
+  made D-pad/ABXY input unresponsive in keyboard-only SWFs such as
+  死神VS火影2.6 even while the FN overlay worked.
+- Added `presets/bvs26.profile` and first-run profile seeding in `launch.py`:
+  new installs get arrow+WASD direction keys and J/K/U/I ABXY bindings for
+  死神VS火影2.6; existing per-game profiles are never overwritten.
+- Added `docs/arkos4clone-player.md` and `player/README.md` documenting the
+  root cause, checksum, deployment path and device verification steps.
+- Updated third-party notices and release packaging for the bundled player.
+
 ## [0.4.0-alpha.1] - 2026-12-31
 
 ### Added

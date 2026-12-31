@@ -8,19 +8,19 @@
 [简体中文](README.md) | English
 
 **One launcher for local Flash (SWF) games on R36S handhelds and Windows / macOS / Linux desktops.**  
-No flashing, no global input remapping, no bundled games or player; one project provides the top-level handheld Flash entry, the in-game FN menu and the desktop launcher.
+No flashing, no global input remapping, no bundled games; one project provides the top-level handheld Flash entry, the in-game FN menu and the desktop launcher.
 
-[Download 0.4.0-alpha.1](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.1) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.1/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
+[Download 0.4.0-alpha.2](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.2) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.2/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
 
 ## Project scope
 
 - Handheld: launches from the top-level EmulationStation **Gamesboom Flash** system; **FN / Guide** opens a console-style in-game menu for controls, turbo, mouse pointer, stick deadzone/curve, brightness, volume, file backups and reliable exit.
 - Desktop: pure standard-library Tk launcher; auto-detects Ruffle Desktop, manages the game library, per-game bindings/turbo and file backups.
-- It never changes global input mappings and never bundles SWF/ROM files, saves, BIOS, fonts or Ruffle binaries.
+- It never changes global input mappings and never bundles SWF/ROM files, saves, BIOS or fonts; ArkOS/ArkOS4Clone packages include the licensed keyboard-capable `player/ruffle-native-keys` (see [player notes](docs/arkos4clone-player.md)).
 
 ## Current status and real evidence
 
-Current version: **0.4.0-alpha.1** (pre-release, UI redesign). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
+Current version: **0.4.0-alpha.2** (pre-release, handheld keyboard input and BvS default controls fix). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
 
 | Area | Current status | Evidence |
 |---|---|---|
@@ -36,10 +36,10 @@ Current version: **0.4.0-alpha.1** (pre-release, UI redesign). Evidence levels a
 
 | Your system | Package | Requirements | How to start |
 |---|---|---|---|
-| **Windows 10/11** | `gamesboom_flash-*-windows.zip` from [the 0.4.0-alpha.1 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.1) | Python 3 (tick Add python.exe to PATH) + official [Ruffle Desktop](https://ruffle.rs/#downloads) | Extract → double-click **`Launch.cmd`** → choose library → open details → play |
+| **Windows 10/11** | `gamesboom_flash-*-windows.zip` from [the 0.4.0-alpha.2 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.2) | Python 3 (tick Add python.exe to PATH) + official [Ruffle Desktop](https://ruffle.rs/#downloads) | Extract → double-click **`Launch.cmd`** → choose library → open details → play |
 | **macOS** | `gamesboom_flash-*-macos.zip` | Python 3 + Ruffle Desktop | Extract → double-click **`Launch.command`** (right-click Open if blocked on first run) |
 | **Linux** | `gamesboom_flash-*-linux.zip` | `python3-tk` (Ubuntu/Debian: `sudo apt install python3-tk`) + Ruffle Desktop | Extract → run **`Launch.sh`** |
-| **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` or `-arkos.zip` | Existing Ruffle Handheld native player on card | Power off, remove card, extract `gamesboom_flash/` into the **EASYROMS root**; on a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once; boot and open **Gamesboom Flash** |
+| **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` or `-arkos.zip` | Existing Ruffle Handheld directory on card (package now includes `player/ruffle-native-keys`) | Power off, remove card, extract `gamesboom_flash/` into the **EASYROMS root**; on a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once; boot and open **Gamesboom Flash** |
 | **R36S · ROCKNIX** | `gamesboom_flash-*-rocknix-r36s.zip` | Existing Ruffle Handheld native player on card | Extract `gamesboom_flash/` to `/storage/roms/`, run `gamesboom_flash/install-rocknix.sh` once |
 | Android / iOS / other handhelds | Not provided | — | Not adapted; contribute via [adapter notes](docs/adapter.md) |
 
@@ -157,7 +157,7 @@ All screenshots below come from **actual running code**: in-game menu pages from
 
 ## Compatibility
 
-Full per-item records and evidence levels are in [compat/results.json](compat/results.json). `build-only` means code builds/compiles, `offscreen` means host rendering/tests pass, and `hardware` means accepted on a physical device. Items without `hardware` evidence are not called stable. The Ruffle Handheld native `native_v020` and multi-file builds are pinned by SHA-256; Ruffle binaries are not redistributed.
+Full per-item records and evidence levels are in [compat/results.json](compat/results.json). `build-only` means code builds/compiles, `offscreen` means host rendering/tests pass, and `hardware` means accepted on a physical device. Items without `hardware` evidence are not called stable. The Ruffle Handheld native `native_v020` and multi-file builds are pinned by SHA-256; ArkOS/ArkOS4Clone packages additionally include the licensed `player/ruffle-native-keys`, see [player notes](docs/arkos4clone-player.md).
 
 Test commands:
 
@@ -173,7 +173,7 @@ cc -std=gnu11 -O2 -Ioverlay overlay/test-menu-pages.c ... -o /tmp/test-menu-page
 
 Contributions for device adapters, compatibility records, translations and UI/interaction fixes are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and use the issue/PR templates:
 
-- Never submit games, ROMs, saves, BIOS, fonts or Ruffle binaries.
+- Never submit games, ROMs, saves, BIOS or fonts; only licensed handheld compatibility players under `player/` with checksum and provenance.
 - Add device support only through `adapters/` and `compat/results.json`, and state the environment, commands and evidence level in the PR.
 - New UI must reuse `overlay/ui-kit.h` (handheld overlay) or `ui_kit.py` (Python launcher) tokens and components instead of inventing another colour/radius/spacing set.
 
