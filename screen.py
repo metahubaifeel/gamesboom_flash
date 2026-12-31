@@ -16,6 +16,27 @@ def fn(lib, name, result, *args):
     f=getattr(lib,name); f.argtypes=args; f.restype=result; return f
 
 
+class _Layer:
+    """Context manager: draw into an offscreen group, then composite transform+opacity."""
+    def __init__(self,ui,alpha,dx,dy,scale,cx,cy):
+        self.ui=ui; self.alpha=alpha; self.dx=dx; self.dy=dy; self.scale=scale; self.cx=cx; self.cy=cy
+        self.fast=alpha>=0.999 and abs(dx)<0.01 and abs(dy)<0.01 and abs(scale-1.0)<0.001
+    def __enter__(self):
+        if not self.fast: self.ui.push_group(self.ui.cr)
+        return self
+    def __exit__(self,exc_type,exc,tb):
+        if self.fast: return False
+        ui=self.ui; ui.pop_group_to_source(ui.cr)
+        ui.save(ui.cr)
+        if abs(self.scale-1.0)>=0.001:
+            ui.translate(ui.cr,self.cx+self.dx,self.cy+self.dy); ui.scale(ui.cr,self.scale,self.scale); ui.translate(ui.cr,-self.cx,-self.cy)
+        elif self.dx or self.dy:
+            ui.translate(ui.cr,self.dx,self.dy)
+        ui.paint_with_alpha(ui.cr,max(0.0,min(1.0,self.alpha)))
+        ui.restore(ui.cr)
+        return False
+
+
 class Screen:
     def __init__(self, full, width=640, height=480):
         self.full=full; self.width=width; self.height=height
@@ -41,7 +62,10 @@ class Screen:
             'arc':(None,P,D,D,D,D,D),'scale':(None,P,D,D),'save':(None,P),'restore':(None,P),
             'clip':(None,P),'paint':(None,P),'paint_with_alpha':(None,P,D),'translate':(None,P,D,D),'set_source_surface':(None,P,P,D,D),'image_surface_get_width':(I,P),'image_surface_get_height':(I,P),
             'show_text':(None,P,S),'select_font_face':(None,P,S,I,I),'set_font_size':(None,P,D),
-            'text_extents':(None,P,S,C.POINTER(TextExt)),'surface_flush':(None,P)}
+            'text_extents':(None,P,S,C.POINTER(TextExt)),'surface_flush':(None,P),
+            'push_group':(None,P),'pop_group':(P,P),'pop_group_to_source':(None,P),
+            'paint':(None,P),'paint_with_alpha':(None,P,D),
+            'image_surface_create':(P,I,I,I),'set_operator':(None,P,I)}
         for name,signature in cdefs.items(): setattr(self,name,fn(self.c,'cairo_'+name,*signature))
         self.SetHint(b'SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS',b'1')
         if self.Init(0x2000)!=0: raise RuntimeError(self.error())
@@ -165,6 +189,34 @@ class Screen:
     def unclip(self): self.restore(self.cr)
     def save(self): self.save(self.cr)
     def restore(self): self.restore(self.cr)
+
+    # --- compositing helpers for transform/opacity-only motion ---
+    def snapshot(self):
+        """Return an independent copy of the current frame (Cairo image surface)."""
+        self.surface_flush(self.image)
+        surf=self.image_surface_create(0,self.width,self.height)
+        cr=self.create(surf)
+        self.set_source_surface(cr,self.image,0,0)
+        self.paint(cr)
+        self.destroy(cr)
+        return surf
+
+    def free_surface(self,surf):
+        if surf: self.surface_destroy(surf)
+
+    def draw_surface(self,surf,alpha=1.0,dx=0.0,dy=0.0,scale=1.0,cx=320.0,cy=240.0):
+        if not surf or alpha<=0: return
+        self.save(self.cr)
+        if scale!=1.0:
+            self.translate(self.cr,cx+dx,cy+dy); self.scale(self.cr,scale,scale); self.translate(self.cr,-cx,-cy)
+        elif dx or dy:
+            self.translate(self.cr,dx,dy)
+        self.set_source_surface(self.cr,surf,0,0)
+        self.paint_with_alpha(self.cr,max(0.0,min(1.0,alpha)))
+        self.restore(self.cr)
+
+    def layer(self, alpha=1.0, dx=0.0, dy=0.0, scale=1.0, cx=320.0, cy=240.0):
+        return _Layer(self,alpha,dx,dy,scale,cx,cy)
 
     def image_png(self,path,x,y,w,h,alpha=1.0):
         surf=self.image_surface_create_from_png(str(path).encode())

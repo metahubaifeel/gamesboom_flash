@@ -24,11 +24,15 @@
 | `DANGER` | `#ff707e` | 退出、错误、危险操作 |
 | `DANGER_BG` | `#3a1820` | 危险确认行底色 |
 
-- 间距：`4 / 8 / 12 / 16 / 20 / 24 / 32`（逻辑 640×480 单位）。
+- 间距刻度：`4 / 8 / 12 / 16 / 24 / 32`（逻辑 640×480 单位，统一 padding / gutter）。
+- 正文行高：`1.45`（范围 1.4–1.6）；文本按真实字形高度垂直居中，不贴边、不溢出。
 - 圆角：键帽 `7–8`，列表行 `8–11`，卡片 `16`，对话框 `20`，胶囊 `999`。
 - 字号层级：`34` 百分比/大数值，`23` 页面标题，`18` 卡片标题，`14` 正文/按钮，`11–12` 辅助标签/快捷键。
 - 控件高度：列表行 `26–44`（按密度），主按钮 `30–44`，键帽 `24–42`，底部操作栏 `46`。
 - 所有页面逻辑坐标固定为 640×480，按 `min(w/640, h/480)` 等比缩放并居中，所以 640×480 与 1024×768 都不会挤；不拉伸、不裁切。
+- 选择框、键帽和文本按层顺序绘制（底框 → 内容），内容与选择框保留 4px 间距，避免边框压住文字或键帽。
+- 鼠标指针：逻辑尺寸 12×18，热点为白色箭头尖端；1x 资源 12×18、HiDPI 2x 资源 24×36（整数像素），以 `lround` 映射窗口坐标，点击锚点与指针尖端一致。
+- 图标：`theme/ui/icons/gamesboom-mark.svg` 为手写 24×24 SVG，`stroke-width=2`、round caps/joins、`currentColor`，不内嵌位图。
 
 ## 2. 可复用组件
 
@@ -71,9 +75,18 @@
 - 桌面截图由 `xvfb-run ... python3 desktop.pyw --screenshots DIR --size 1024x768` 渲染真实 Tk 窗口后抓取。
 - 回归测试见 `tests/test_ui.py` 与 `tests/test_launcher.py`。真机验收与未验收项以 `compat/results.json` 和 README 为准。
 
-## 5. 已知边界
+## 5. 动效 / Motion
 
-- RK3326 覆盖层优先用单色线性图标与无动画重绘，避免引入 GPU 重特效；按钮/滑块即时响应，不做淡入淡出。
+- 统一 token（`motion.py` / `overlay/motion.h`）：`duration-fast 150ms`、`duration-normal 250ms`、`duration-slow 400ms`，`stagger 30ms`；曲线为 `ease-standard` / `ease-emphasized` / `ease-out-quint` / `ease-out-expo` 的 cubic-bezier，避免 linear 与默认 ease-in-out；弹性场景使用可调 `stiffness/damping/mass` 的 spring。
+- 页面切换（启动器 / 桌面 / 覆盖层）：退场 fade + `translateY(-8)` + `scale(0.98)`，入场 fade + `translateY(16→0)` + `scale(0.98→1)`；只改变 transform 与 opacity，不触发布局重排。桌面 Tk 用 Canvas 重绘实现位移/缩放版本。
+- 共享元素（FLIP 思路）：启动器从主菜单卡片/列表选中项把标题文字平滑移动到子页面标题位置；原文字保持视觉连续，再与新页面衔接。
+- 错峰入场：卡片、列表行、按键行、备份行按 30ms 间隔依次 fade + translateY(12) + scale(0.98→1)。
+- 可访问性与性能：`GAMESBOOM_REDUCED_MOTION=1`（或 `FLASH_REDUCED_MOTION=1`）关闭全部页面/列表动效；覆盖层动画只在页面切换的 250ms 内渲染，静止页面不做持续重绘。
+- 交互 states：组件支持 default / focus-visible / active(pressed) / disabled / loading；鼠标/手柄按下时选中项有短暂 active 高亮，加载中显示圆点提示。
+
+## 6. 已知边界
+
+- RK3326 覆盖层使用单色线性图标；动效仅在页面切换时短暂启用（transform/opacity），列表导航与滑块仍即时响应，避免常驻动画耗电。
 - 掌机覆盖层的语言会写入当前游戏的 profile 注释（`#ui_lang=`），不会修改全局系统语言。
 - 覆盖层文字纹理使用 192 项 LRU 缓存；摇杆测试页 50ms 刷新（20fps），避免 RK3326 每帧重复渲染几十段文字导致卡顿。
 - 桌面启动器使用 Tk Canvas 自绘，不依赖 Pillow、pygame 或第三方主题包；图标加载失败时保留文字布局。

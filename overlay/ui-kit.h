@@ -16,10 +16,10 @@ static void ui_focus_panel(SDL_Renderer *r,int x,int y,int w,int h,int rad,bool 
     ui_round_rect(r,x+bw,y+bw,w-2*bw,h-2*bw,rad>bw?rad-bw:0,fill);
 }
 static int ui_pill(SDL_Renderer *r,TTF_Font *f,int x,int y,int h,const char *label,SDL_Color bg,SDL_Color fg){
-    int w=tw(f,label)+16;
+    int w=tw(f,label)+UI_SPACE_16;
     if(h<18)h=18;
     ui_round_rect(r,x,y,w,h,h/2,bg);
-    text(r,f,x+8,y+(h-tw(f,"Ag"))/2-1,fg,label);
+    text(r,f,x+UI_SPACE_8,ui_center_y(y,h,f),fg,label);
     return w;
 }
 static bool ui_keycap(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,const char *label,bool active){
@@ -28,7 +28,7 @@ static bool ui_keycap(SDL_Renderer *r,TTF_Font *f,int x,int y,int w,int h,const 
     ui_round_rect(r,x,y,w,h,7,active?UI_ACCENT:UI_STROKE);
     ui_round_rect(r,x+1,y+1,w-2,h-2,6,fill);
     int lw=tw(f,label);
-    return text(r,f,x+(w-lw)/2,y+(h-tw(f,"Ag"))/2-1,inkc,label);
+    return text(r,f,x+(w-lw)/2,ui_center_y(y,h,f),inkc,label);
 }
 static void ui_progress(SDL_Renderer *r,int x,int y,int w,int h,int pct,SDL_Color fill){
     if(pct<0)pct=0;if(pct>100)pct=100;

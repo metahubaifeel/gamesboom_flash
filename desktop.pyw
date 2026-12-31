@@ -21,6 +21,8 @@ from core import (BUTTONS, KEYS, MODES, game_dir, game_path, get_adapter,
                   load_profile, play, profile, read_json, write_json)
 from saves import backup, restore, snapshots
 import ui_kit as K
+import motion as M
+import i18n
 
 APP_NAME='Gamesboom Flash'
 FONT_FAMILY=('Segoe UI' if sys.platform=='win32' else 'Helvetica Neue' if sys.platform=='darwin' else 'Noto Sans CJK SC')
@@ -29,7 +31,7 @@ KEY_LABEL={'space':'Space','return':'Enter','up':'↑','down':'↓','left':'←'
 
 
 def key_label(k): return KEY_LABEL.get(k,k.upper())
-def mode_label(lang,m): return m if lang=='en' else {'off':'关闭','hold':'按住','toggle':'点按'}[m]
+def mode_label(lang,m): return i18n.translate(lang,'controls.mode.'+m)
 def size_label(n):
     if n<1024: return f'{n} B'
     if n<1024*1024: return f'{n/1024:.1f} KB'
@@ -75,6 +77,9 @@ class DesktopUI:
         self.error_text=''; self.loading_pct=35
         self.active=False; self.stop_event=threading.Event(); self.closing=False
         self.result=[]
+        self.anim_page=None; self.anim_active=False; self.anim_job=None
+        self.anim_dy=0.0; self.anim_scale=1.0; self.anim_start=0.0
+        self.motion_reduced=M.reduced_motion()
         self.player=None; self.library_dir=None; self.settings=None; self.base_state=None
         self.spec=spec_override
         if not demo: self._load_spec()
@@ -128,7 +133,7 @@ class DesktopUI:
         try: write_json(self.settings,{'zh':self.lang=='zh','library':str(self.library_dir or ''),'player':str(self.player or '')})
         except OSError: pass
 
-    def t(self,zh,en): return zh if self.lang=='zh' else en
+    def t(self,key,**fmt): return i18n.translate(self.lang,key,**fmt)
 
     def _refresh_library(self):
         root=Path(self.library_dir) if self.library_dir else None
@@ -143,19 +148,19 @@ class DesktopUI:
         else: self.rel=None
 
     def _choose_library(self):
-        d=filedialog.askdirectory(parent=self.root,title=self.t('选择自己的 SWF 游戏库','Select your SWF game library'))
+        d=filedialog.askdirectory(parent=self.root,title=self.t('common.select_your_swf_game_library'))
         if d:
             self.library_dir=Path(d).resolve(); self.spec['library']=self.library_dir
             self.rel=None; self._update_state(); self.persist()
-            self.message=self.t('已选择游戏库','Library selected'); self.tone='accent'
+            self.message=self.t('common.library_selected'); self.tone='accent'
 
     def _choose_player(self):
-        d=filedialog.askopenfilename(parent=self.root,title=self.t('选择可信的 Ruffle 可执行文件','Select trusted Ruffle executable'))
+        d=filedialog.askopenfilename(parent=self.root,title=self.t('common.select_trusted_ruffle_executable'))
         if d:
             path=Path(d).resolve()
             if sys.platform=='darwin' and path.suffix.lower()=='.app': path=path/'Contents/MacOS/ruffle'
             self.player=path; self.spec['player']=path; self.persist()
-            self.message=self.t('已选择 Ruffle 播放器','Ruffle player selected'); self.tone='accent'
+            self.message=self.t('common.ruffle_player_selected'); self.tone='accent'
 
     def _load_game(self,rel):
         self.rel=rel
@@ -172,7 +177,7 @@ class DesktopUI:
         except (ValueError,OSError) as ex:
             self.error_text=str(ex); self.prev_page=self.page; self.page='error'; return
         self.active=True; self.stop_event.clear(); self.result=[]
-        self.message=self.t('正在启动游戏…','Launching game…'); self.tone='muted'; self.loading_pct=28
+        self.message=self.t('common.launching_game'); self.tone='muted'; self.loading_pct=28
         self.page='loading'; self.render(); self.root.update_idletasks()
         def work():
             try: play(self.spec,rel,self.stop_event.is_set)
@@ -189,7 +194,7 @@ class DesktopUI:
         if self.result:
             self.error_text=self.result[0]; self.prev_page='game'; self.page='error'; self.message=''; self.tone='muted'
         else:
-            self.page='game'; self.idx=0; self.message=self.t('已返回启动器','Returned from player'); self.tone='accent'
+            self.page='game'; self.idx=0; self.message=self.t('common.returned_from_player'); self.tone='accent'
         if self.closing:
             self.root.destroy(); return
         self.render()
@@ -229,7 +234,7 @@ class DesktopUI:
                 turbo=self.idx>=len(BUTTONS); name=BUTTONS[self.idx-len(BUTTONS) if turbo else self.idx]
                 sub=self.profile['turbo' if turbo else 'bindings']; opts=MODES if turbo else list(KEYS)
                 sub[name]=opts[(opts.index(sub[name])+(1 if action=='right' else -1))%len(opts)]
-                self._save_profile(); self.message=self.t('已自动保存','Saved automatically'); self.tone='accent'
+                self._save_profile(); self.message=self.t('common.saved_automatically'); self.tone='accent'
         elif p=='backups':
             if action=='back': self.page='game'; self.idx=3; self.message=''
             elif action=='up' and self.picks: self.idx=max(0,self.idx-1)
@@ -237,8 +242,8 @@ class DesktopUI:
             elif action=='ok' and self.picks:
                 self.chosen=self.picks[self.idx]; self.idx=0; self.dialog_kind='restore'
                 n=self.picks.index(self.chosen)+1; when=time.strftime('%Y-%m-%d  %H:%M',time.localtime(self.chosen.stat().st_mtime))
-                self.confirm_label=self.t(f'备份 {n:02d}  ·  {when}',f'Backup {n:02d}  ·  {when}')
-                self.page='confirm'; self.message=self.t('默认取消，防止误操作','Cancel is default'); self.tone='muted'
+                self.confirm_label=self.t('backup.item_detail',n=n,when=when)
+                self.page='confirm'; self.message=self.t('common.cancel_is_default'); self.tone='muted'
         elif p=='confirm':
             if action=='up': self.idx=0
             elif action=='down': self.idx=1
@@ -288,18 +293,18 @@ class DesktopUI:
         i=self.idx
         if i==0:
             if not self.player or not Path(self.player).is_file():
-                self.error_text=self.t('未找到 Ruffle Desktop。请回到首页选择播放器可执行文件。','Ruffle Desktop not found. Choose the player executable from Home.')
+                self.error_text=self.t('common.ruffle_desktop_not_found_choose_the_play')
                 self.prev_page='game'; self.page='error'; self.render(); return
             self.dialog_kind='gate'; self.idx=0; self.page='gate'; self.render(); return
         if i==1: self.page='controls'; self.idx=0; self.message=''; self.tone='muted'
         elif i==2:
             try:
                 backup(game_dir(self.spec,game_path(Path(self.library_dir),self.rel)))
-                self.message=self.t('备份已校验','Backup verified'); self.tone='accent'
+                self.message=self.t('common.backup_verified'); self.tone='accent'
             except (ValueError,OSError) as ex: self.error_text=str(ex); self.prev_page='game'; self.page='error'
         elif i==3:
             self.picks=snapshots(game_dir(self.spec,game_path(Path(self.library_dir),self.rel)))
-            self.page='backups'; self.idx=0; self.message=self.t('选择要还原的备份','Choose a backup'); self.tone='muted'
+            self.page='backups'; self.idx=0; self.message=self.t('common.choose_a_backup'); self.tone='muted'
         else: self.page='library'; self.idx=self.row
         self.render()
 
@@ -312,7 +317,7 @@ class DesktopUI:
         elif self.dialog_kind=='restore':
             try:
                 restore(game_dir(self.spec,game_path(Path(self.library_dir),self.rel)),self.chosen)
-                self.page='game'; self.idx=3; self.message=self.t('已还原进度','Saves restored'); self.tone='accent'
+                self.page='game'; self.idx=3; self.message=self.t('common.saves_restored'); self.tone='accent'
             except (ValueError,OSError) as ex:
                 self.error_text=str(ex); self.prev_page='backups'; self.page='error'; self.message=''; self.tone='muted'
         self.render()
@@ -330,7 +335,11 @@ class DesktopUI:
         px,py=self._P(x,y)
         self.canvas.create_text(px,py,text=text,anchor=anchor,font=f,fill=hx(color or K.TEXT))
 
-    def _P(self,x,y): return self.ox+x*self.s,self.oy+y*self.s
+    def _P(self,x,y):
+        if self.anim_active:
+            cx,cy=320.0,240.0
+            x=cx+self.anim_scale*(x-cx); y=cy+self.anim_scale*(y-cy)+self.anim_dy
+        return self.ox+x*self.s,self.oy+y*self.s
 
     def _R(self,x,y,w,h,r,fill,stroke=None,sw=1):
         r=max(0,min(r,w/2,h/2)); pts=[]
@@ -364,8 +373,7 @@ class DesktopUI:
 
     def _keycap(self,x,y,w,h,label,active=False,size=14):
         self._R(x,y,w,h,7,K.ACCENT if active else K.SURFACE3,K.ACCENT if active else K.STROKE,1)
-        f=tkfont.Font(family=FONT_FAMILY,size=-max(8,int(round(size*self.s))),weight='bold'); tw=f.measure(str(label))/self.s
-        self._T(x+(w-tw)/2,y+(h-size)/2-1,label,size,K.ACCENT_INK if active else K.TEXT,True)
+        self._T(x+w/2,y+h/2,label,size,K.ACCENT_INK if active else K.TEXT,True,anchor='center')
 
     def _button(self,x,y,w,h,label,variant='secondary',focused=False,cb=None):
         if variant=='primary': fill,stroke,fg=K.ACCENT,K.ACCENT,K.ACCENT_INK
@@ -414,8 +422,26 @@ class DesktopUI:
         self.error_text=text
 
     # ---------- pages ----------
+    def _anim_tick(self):
+        self.anim_job=None
+        if not self.canvas.winfo_exists(): return
+        elapsed=time.monotonic()-self.anim_start
+        p=min(1.0,elapsed/M.DURATION_NORMAL)
+        e=M.ease_emphasized(p)
+        self.anim_dy=16.0*(1.0-e); self.anim_scale=0.98+0.02*e
+        if p>=1.0:
+            self.anim_active=False; self.anim_dy=0.0; self.anim_scale=1.0; self.anim_page=self.page
+            self.render(); return
+        self.render()
+        self.anim_job=self.root.after(16,self._anim_tick)
+
     def render(self):
         if not self.canvas.winfo_exists(): return
+        if not self.anim_active and self.anim_page is None: self.anim_page=self.page
+        elif not self.anim_active and not self.demo and not self.motion_reduced and self.anim_page!=self.page:
+            self.anim_page=self.page; self.anim_start=time.monotonic(); self.anim_active=True
+            self.anim_dy=16.0; self.anim_scale=0.98
+            self.anim_job=self.root.after(16,self._anim_tick)
         w=max(1,self.canvas.winfo_width()); h=max(1,self.canvas.winfo_height())
         self.s=min(w/640.0,h/480.0); self.ox=(w-640*self.s)/2; self.oy=(h-480*self.s)/2
         self.hits=[]; self.canvas.delete('all')
@@ -435,12 +461,12 @@ class DesktopUI:
     def draw_home(self):
         lang=self.lang
         self._header()
-        self._heading(self.t('主菜单','Home'),self.t('桌面版 · 选择本地 SWF 游戏库，Ruffle 负责渲染','Desktop · choose a local SWF library; Ruffle renders gameplay'))
+        self._heading(self.t('common.home'),self.t('common.desktop_choose_a_local_swf_library_ruffl'))
         rows=[
-            (self.t('游戏库','Game Library'),self.t(f'{len(self.library)} 个游戏 · 点击打开','{len(self.library)} games · click to open') if self.library_dir else self.t('尚未选择文件夹','No folder selected'),'folder',self._open_library),
-            (self.t('Ruffle 播放器','Ruffle Player'),str(self.player) if self.player else self.t('未找到，点击选择可执行文件','Not found · click to choose'),'gamepad',self._choose_player),
-            (self.t('语言 / Language','Language / 语言'),self.t('中文','English'),'language',self._toggle_lang),
-            (self.t('退出','Quit'),self.t('安全关闭启动器','Close the launcher'),'exit',self._open_exit),
+            (self.t('common.game_library'),self.t('home.library_count',count=len(self.library)) if self.library_dir else self.t('common.no_folder_selected'),'folder',self._open_library),
+            (self.t('common.ruffle_player'),str(self.player) if self.player else self.t('common.not_found_click_to_choose'),'gamepad',self._choose_player),
+            (self.t('common.language'),self.t('common.english'),'language',self._toggle_lang),
+            (self.t('common.quit'),self.t('common.close_the_launcher'),'exit',self._open_exit),
         ]
         for i,(title,sub,ic,cb) in enumerate(rows):
             x=16+(i%2)*308; y=124+(i//2)*142; w=300; h=128; focused=i==self.idx
@@ -459,7 +485,7 @@ class DesktopUI:
             if focused: self.canvas.create_oval(*self._P(x+w-29,y+19),*self._P(x+w-19,y+29),fill=hx(K.ACCENT),outline='')
             self._hit(x,y,w,h,lambda n=i:self._home_open(n))
         self._status()
-        self._footer([('A',self.t('打开','Open')),('←→↑↓',self.t('移动','Move')),('B',self.t('退出','Exit'))])
+        self._footer([('A',self.t('common.open')),('←→↑↓',self.t('common.move')),('B',self.t('common.exit'))])
 
     def _home_open(self,n):
         self.idx=n; self._move('ok')
@@ -470,11 +496,11 @@ class DesktopUI:
     def draw_library(self):
         lang=self.lang
         self._header()
-        self._heading(self.t('游戏库','Game Library'),self.t(f'{len(self.library)} 个本地 SWF 游戏','{len(self.library)} local SWF games'))
+        self._heading(self.t('common.game_library'),self.t('library.count',count=len(self.library)))
         self._panel(16,124,364,268)
         if not self.library:
-            self._T(198,244,self.t('这个文件夹里还没有 SWF','No SWFs in this folder'),14,K.MUTED,anchor='center')
-            self._button(120,284,156,38,self.t('选择游戏库','Choose library'),focused=True,cb=self._choose_library)
+            self._T(198,244,self.t('common.no_swfs_in_this_folder'),14,K.MUTED,anchor='center')
+            self._button(120,284,156,38,self.t('common.choose_library'),focused=True,cb=self._choose_library)
         visible=5; first=self.idx-(visible-1) if self.idx>=visible else 0
         for k in range(visible):
             i=first+k
@@ -484,23 +510,23 @@ class DesktopUI:
             self._R(34,ry+9,24,24,7,K.ACCENT_INK if focused else K.SURFACE3,K.ACCENT if focused else K.STROKE,1)
             self.canvas.create_oval(*self._P(41,ry+16),*self._P(51,ry+26),fill=hx(K.ACCENT if focused else K.MUTED),outline='')
             self._T(68,ry+4,rel.name,14,K.TEXT if focused else K.TEXT2,True,maxw=228)
-            self._T(68,ry+23,self.t('多文件游戏','Multi-file') if rel.parent!=Path('.') else self.t('单文件','Single file'),11,K.MUTED)
+            self._T(68,ry+23,self.t('common.multi_file') if rel.parent!=Path('.') else self.t('common.single_file'),11,K.MUTED)
             if focused: self._T(350,ry+12,'›',18,K.ACCENT,True)
             self._hit(24,ry,348,42,lambda n=i:self._select_row(n))
         self._panel(392,124,232,268)
         if self.library:
             rel=self.library[self.idx]; path=Path(self.library_dir)/rel
             self._icon('gamepad',410,142,36)
-            self._T(410,202,self.t('当前选择','SELECTED'),11,K.ACCENT2,True)
+            self._T(410,202,self.t('common.selected'),11,K.ACCENT2,True)
             self._T(410,222,rel.name,14,K.TEXT,True,maxw=196)
             self._T(410,246,rel.as_posix(),11,K.MUTED,maxw=196)
             sz=size_label(path.stat().st_size) if path.is_file() else '-'
-            self._T(410,286,self.t('大小  ','Size  ')+sz,14,K.TEXT2)
-            self._button(406,342,204,36,self.t('查看详情','Open details'),'primary',True,cb=self._open_game)
+            self._T(410,286,self.t('common.size')+sz,14,K.TEXT2)
+            self._button(406,342,204,36,self.t('common.open_details'),'primary',True,cb=self._open_game)
         else:
-            self._T(508,252,self.t('空','EMPTY'),14,K.DIM,True)
+            self._T(508,252,self.t('common.empty'),14,K.DIM,True)
         self._status()
-        self._footer([('A',self.t('打开详情','Open')),('B',self.t('返回','Back'))])
+        self._footer([('A',self.t('common.open_2')),('B',self.t('common.back'))])
 
     def _select_row(self,n):
         self.idx=n; self.row=n; self.render()
@@ -508,23 +534,23 @@ class DesktopUI:
     def draw_game(self):
         lang=self.lang; rel=self.rel
         self._header()
-        self._heading(self.t('游戏详情','Game Details'),rel.name if rel else '')
+        self._heading(self.t('common.game_details'),rel.name if rel else '')
         self._panel(16,124,304,268)
         self._icon('gamepad',34,142,44)
         self._T(34,200,rel.name if rel else 'game.swf',18,K.TEXT,True,maxw=268)
-        self._T(34,228,self.t('多文件 Flash 游戏','Multi-file Flash game') if rel and rel.parent!=Path('.') else self.t('单文件 Flash 游戏','Single-file Flash game'),14,K.ACCENT2)
+        self._T(34,228,self.t('common.multi_file_flash_game') if rel and rel.parent!=Path('.') else self.t('common.single_file_flash_game'),14,K.ACCENT2)
         path=Path(self.library_dir)/rel if rel else None
-        if path and path.is_file(): self._T(34,254,self.t('文件大小  ','File size  ')+size_label(path.stat().st_size),14,K.TEXT2)
+        if path and path.is_file(): self._T(34,254,self.t('common.file_size')+size_label(path.stat().st_size),14,K.TEXT2)
         self.canvas.create_line(*self._P(34,274),*self._P(302,274),fill=hx(K.STROKE))
-        self._T(34,288,self.t('按键、连发、存档和备份仅属于这款游戏。','Controls, turbo, saves and backups belong to this game only.'),14,K.MUTED,maxw=268)
-        self._T(34,320,self.t('鼠标指针：系统指针（由播放器窗口管理）','Pointer: system cursor (managed by player window)'),12,K.MUTED,maxw=268)
-        self._T(34,344,self.t('退出：关闭播放器窗口即返回启动器','Exit: close the player window to return'),12,K.MUTED,maxw=268)
+        self._T(34,288,self.t('common.controls_turbo_saves_and_backups_belong'),14,K.MUTED,maxw=268)
+        self._T(34,320,self.t('common.pointer_system_cursor_managed_by_player'),12,K.MUTED,maxw=268)
+        self._T(34,344,self.t('common.exit_close_the_player_window_to_return'),12,K.MUTED,maxw=268)
         self._panel(336,124,288,268)
-        rows=[(self.t('开始游戏','Play Game'),self.t('启动前确认，然后打开 Ruffle','Pre-launch check, then open Ruffle'),self._game_action),
-              (self.t('按键与连发','Controls & Turbo'),self.t('修改本游戏的按键和连发模式','Edit bindings and turbo for this game'),self._game_action),
-              (self.t('备份进度','Back Up Saves'),self.t('复制并校验存档文件','Copy and verify save files'),self._game_action),
-              (self.t('还原进度','Restore Saves'),self.t('还原前会自动备份当前进度','Backs up current saves first'),self._game_action),
-              (self.t('返回游戏库','Back to Library'),'',self._game_action)]
+        rows=[(self.t('common.play_game'),self.t('common.pre_launch_check_then_open_ruffle'),self._game_action),
+              (self.t('common.controls_turbo'),self.t('common.edit_bindings_and_turbo_for_this_game'),self._game_action),
+              (self.t('common.back_up_saves'),self.t('common.copy_and_verify_save_files'),self._game_action),
+              (self.t('common.restore_saves'),self.t('common.backs_up_current_saves_first'),self._game_action),
+              (self.t('common.back_to_library'),'',self._game_action)]
         for i,(title,sub,cb) in enumerate(rows):
             y=134+i*50; focused=i==self.idx
             self._R(344,y,272,44,11,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
@@ -533,7 +559,7 @@ class DesktopUI:
             if focused: self._T(596,y+10,'›',18,K.ACCENT if i==0 else K.TEXT2,True)
             self._hit(344,y,272,44,lambda n=i:self._game_click(n))
         self._status()
-        self._footer([('A',self.t('确定','Open')),('B',self.t('返回游戏库','Back'))])
+        self._footer([('A',self.t('common.open_3')),('B',self.t('common.back_2'))])
 
     def _game_click(self,n):
         self.idx=n; self._game_action()
@@ -541,34 +567,34 @@ class DesktopUI:
     def draw_controls(self):
         lang=self.lang; data=self.profile
         self._header(self.rel.name if self.rel else None)
-        self._heading(self.t('按键与连发','Controls & Turbo'),self.t('修改立即保存到本游戏配置','Changes save to this game profile immediately'))
+        self._heading(self.t('common.controls_turbo'),self.t('common.changes_save_to_this_game_profile_immedi'))
         self._panel(16,124,344,268)
-        self._T(32,138,self.t('按键映射','KEY BINDINGS'),11,K.ACCENT2,True)
-        names={'east':self.t('东键 · A','East · A'),'west':self.t('西键 · B','West · B'),'north':self.t('北键 · X','North · X'),
-               'd-pad-up':self.t('十字键 ↑','D-pad Up'),'d-pad-down':self.t('十字键 ↓','D-pad Down'),
-               'd-pad-left':self.t('十字键 ←','D-pad Left'),'d-pad-right':self.t('十字键 →','D-pad Right')}
+        self._T(32,138,self.t('common.key_bindings'),11,K.ACCENT2,True)
+        names={'east':self.t('common.east_a'),'west':self.t('common.west_b'),'north':self.t('common.north_x'),
+               'd-pad-up':self.t('common.d_pad_up'),'d-pad-down':self.t('common.d_pad_down'),
+               'd-pad-left':self.t('common.d_pad_left'),'d-pad-right':self.t('common.d_pad_right')}
         for i,b in enumerate(BUTTONS):
-            y=152+i*32; focused=self.idx==i
+            y=156+i*32; focused=self.idx==i
             self._R(24,y,328,28,8,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
-            self._T(36,y+6,names[b],14,K.TEXT if focused else K.TEXT2,focused)
+            self._T(34,y+6,names[b],14,K.TEXT if focused else K.TEXT2,focused)
             val=key_label(data['bindings'][b]); kw=max(44,self._measure(val,11)+16)
-            self._keycap(338-kw,y+2,kw,24,val,focused,11)
+            self._keycap(342-kw,y+4,kw,20,val,focused,11)
             self._hit(24,y,328,28,lambda n=i:self._control_click(n))
         self._panel(372,124,252,268)
-        self._T(388,138,self.t('连发模式','TURBO'),11,K.ACCENT2,True)
+        self._T(388,138,self.t('common.turbo'),11,K.ACCENT2,True)
         for j,b in enumerate(TURBO_BUTTONS):
             i=len(BUTTONS)+j; y=170+j*66; focused=self.idx==i
             self._R(380,y,236,54,11,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
-            bn={'east':self.t('东键 A','East A'),'west':self.t('西键 B','West B'),'north':self.t('北键 X','North X')}[b]
+            bn={'east':self.t('common.east_a_2'),'west':self.t('common.west_b_2'),'north':self.t('common.north_x_2')}[b]
             self._T(394,y+9,bn,14,K.TEXT if focused else K.TEXT2,True)
-            self._T(394,y+28,self.t('按住或点按连发','Hold or latch turbo'),11,K.MUTED)
+            self._T(394,y+28,self.t('common.hold_or_latch_turbo'),11,K.MUTED)
             m=data['turbo'][b]; ml=mode_label(lang,m); mw=self._measure(ml,11)+16
             self._R(604-mw,y+16,mw,21,10,K.ACCENT if m!='off' else K.SURFACE3)
             self._T(604-mw+8,y+21,ml,11,K.ACCENT_INK if m!='off' else K.MUTED,True)
             self._hit(380,y,236,54,lambda n=i:self._control_click(n))
-        self._T(388,370,self.t('← → 切换，自动保存','← → change · auto-save'),11,K.MUTED)
+        self._T(388,370,self.t('common.change_auto_save'),11,K.MUTED)
         self._status()
-        self._footer([('← →',self.t('更改','Change')),('B',self.t('返回详情','Back'))])
+        self._footer([('← →',self.t('common.change')),('B',self.t('common.back_3'))])
 
     def _measure(self,text,size,bold=True):
         key=(int(round(size)),bold)
@@ -581,10 +607,10 @@ class DesktopUI:
     def draw_backups(self):
         lang=self.lang
         self._header(self.rel.name if self.rel else None)
-        self._heading(self.t('还原进度','Restore Saves'),self.t('仅还原存档文件 · 不是即时存档','Save files only · not a save state'))
+        self._heading(self.t('common.restore_saves'),self.t('common.save_files_only_not_a_save_state'))
         self._panel(16,124,608,268)
         if not self.picks:
-            self._T(320,266,self.t('还没有进度备份','No backups yet'),18,K.MUTED,anchor='center')
+            self._T(320,266,self.t('common.no_backups_yet'),18,K.MUTED,anchor='center')
         else:
             visible=5; first=self.idx-(visible-1) if self.idx>=visible else 0
             for k in range(visible):
@@ -592,7 +618,7 @@ class DesktopUI:
                 if i>=len(self.picks): break
                 p=self.picks[i]; ry=134+k*50; focused=i==self.idx
                 self._R(26,ry,588,42,11,K.SELECT if focused else K.SURFACE2,K.ACCENT if focused else K.STROKE,2 if focused else 1)
-                label=self.t(f'备份 {i+1:02d}',f'Backup {i+1:02d}')
+                label=self.t('backup.item',n=i+1)
                 pw=self._measure(label,11,True)+16
                 self._R(38,ry+10,pw,21,10,K.ACCENT if focused else K.SURFACE3)
                 self._T(46,ry+15,label,11,K.ACCENT_INK if focused else K.TEXT2,True)
@@ -601,7 +627,7 @@ class DesktopUI:
                 if focused: self._T(588,ry+10,'A',14,K.ACCENT,True)
                 self._hit(26,ry,588,42,lambda n=i:self._pick_backup(n))
         self._status()
-        self._footer([('A',self.t('选择备份','Choose')),('B',self.t('返回详情','Back'))])
+        self._footer([('A',self.t('common.choose')),('B',self.t('common.back_3'))])
 
     def _pick_backup(self,n):
         self.idx=n; self._move('ok')
@@ -619,15 +645,15 @@ class DesktopUI:
         badge=K.WARN if restore else K.DANGER
         self._R(mx+24,my+22,40,40,12,K.SURFACE3 if restore else K.DANGER_BG)
         self._icon('restore' if restore else 'exit',mx+32,my+30,24)
-        title=(self.t('还原进度？','Restore saves?') if restore else self.t('退出启动器？','Exit launcher?'))
-        eyebrow=(self.t('文件备份 · 非即时存档','FILE BACKUP · NOT A SAVE STATE') if restore else self.t('危险操作 · 需要确认','DESTRUCTIVE ACTION · CONFIRM'))
+        title=(self.t('common.restore_saves_2') if restore else self.t('common.exit_launcher'))
+        eyebrow=(self.t('common.file_backup_not_a_save_state') if restore else self.t('common.destructive_action_confirm'))
         self._T(mx+78,my+24,title,23,K.TEXT,True)
         self._T(mx+78,my+55,eyebrow,11,badge,True)
         y=my+88
         if restore:
-            lines=[self.t('当前进度会先自动备份，所选备份将在下次启动游戏时生效。','Current saves are backed up first. The chosen backup applies on the next launch.')]
+            lines=[self.t('common.current_saves_are_backed_up_first_the_ch')]
         else:
-            lines=[self.t('当前游戏会关闭并返回系统。','The current game will close and return to the system.'),self.t('未保存的游戏进度可能丢失。','Unsaved game progress may be lost.')]
+            lines=[self.t('common.the_current_game_will_close_and_return_t'),self.t('common.unsaved_game_progress_may_be_lost')]
         for line in lines:
             for sub in self._wrap(line,14,mw-48):
                 self._T(mx+24,y,sub,14,K.TEXT2); y+=21
@@ -635,15 +661,15 @@ class DesktopUI:
             self._R(mx+24,y+4,mw-48,44,10,K.SURFACE2,K.STROKE)
             self._T(mx+38,y+17,getattr(self,'confirm_label',''),14,K.TEXT2,maxw=mw-72); y+=56
         oy=max(y+14,my+192 if restore else my+180)
-        opts=([self.t('取消，返回备份列表','Cancel, back to backups'),self.t('确认还原（下次启动生效）','Restore on next launch')] if restore else
-              [self.t('取消，继续使用','Cancel, keep using'),self.t('退出到系统','Exit to system')])
+        opts=([self.t('common.cancel_back_to_backups'),self.t('common.restore_on_next_launch')] if restore else
+              [self.t('common.cancel_keep_using'),self.t('common.exit_to_system')])
         for i,label in enumerate(opts):
             yy=oy+i*54; sel=i==self.idx; d=i==1
             self._R(mx+24,yy,mw-48,44,11,K.DANGER_BG if sel and d else K.SELECT if sel else K.SURFACE2,K.DANGER if sel and d else K.ACCENT if sel else K.STROKE,2 if sel else 1)
             self._T(mx+42,yy+14,label,14,K.DANGER if sel and d else K.TEXT if sel else K.TEXT2,sel,maxw=mw-108)
             if sel: self._T(mx+mw-48,yy+12,'A',14,K.DANGER if d else K.ACCENT,True)
             self._hit(mx+24,yy,mw-48,44,lambda n=i:self._dialog_click(n))
-        self._T(mx+24,my+mh-24,self.t('A 确认    B 取消','A  Confirm    B  Cancel'),11,K.MUTED)
+        self._T(mx+24,my+mh-24,self.t('common.a_confirm_b_cancel'),11,K.MUTED)
 
     def _dialog_click(self,n):
         self.idx=n; self._move('ok')
@@ -660,26 +686,26 @@ class DesktopUI:
 
     def draw_gate_base(self):
         self._header(self.rel.name if self.rel else None)
-        self._heading(self.t('启动前检查','Before Launch'),'')
+        self._heading(self.t('common.before_launch'),'')
         self._panel(16,124,608,268)
 
     def draw_gate(self):
         lang=self.lang
         self.canvas.create_rectangle(0,0,self.canvas.winfo_width(),self.canvas.winfo_height(),fill=hx(K.BG),outline='')
         self._header(self.rel.name if self.rel else None)
-        self._heading(self.t('启动前检查','Before Launch'),self.t('确认游戏信息与退出方式，再开始游戏','Review the game and exit method before launching'))
+        self._heading(self.t('common.before_launch'),self.t('common.review_the_game_and_exit_method_before_l'))
         self._panel(16,124,608,268)
         self._icon('gamepad',42,150,48)
         self._T(104,154,self.rel.name if self.rel else 'game.swf',18,K.TEXT,True,maxw=500)
-        self._T(104,188,self.t('鼠标使用系统指针；关闭 Ruffle 窗口返回启动器。','Mouse uses the system pointer; close Ruffle to return.'),14,K.MUTED,maxw=500)
+        self._T(104,188,self.t('common.mouse_uses_the_system_pointer_close_ruff'),14,K.MUTED,maxw=500)
         self._panel(40,244,560,58)
         b=self.profile['bindings'] if self.profile else {}
         summary='   '.join(f'{n}:{key_label(b.get(k,"space"))}' for n,k in [('A','east'),('B','west'),('X','north'),('↑','d-pad-up'),('↓','d-pad-down'),('←','d-pad-left'),('→','d-pad-right')])
-        self._T(56,258,self.t('当前按键','Bindings')+':  '+summary,14,K.TEXT2,maxw=536)
-        self._T(56,280,self.t('游戏结束后自动回到这个启动器。','Returns to this launcher when the player exits.'),12,K.MUTED,maxw=536)
-        self._button(40,326,250,42,self.t('取消','Cancel'),'secondary',self.idx==0,lambda:self._gate_click(0))
-        self._button(310,326,290,42,self.t('开始游戏','Start game'),'primary',self.idx==1,lambda:self._gate_click(1))
-        self._footer([('A',self.t('确定','Select')),('B',self.t('取消','Cancel'))])
+        self._T(56,258,self.t('common.bindings')+':  '+summary,14,K.TEXT2,maxw=536)
+        self._T(56,280,self.t('common.returns_to_this_launcher_when_the_player'),12,K.MUTED,maxw=536)
+        self._button(40,326,250,42,self.t('common.cancel'),'secondary',self.idx==0,lambda:self._gate_click(0))
+        self._button(310,326,290,42,self.t('common.start_game'),'primary',self.idx==1,lambda:self._gate_click(1))
+        self._footer([('A',self.t('common.select')),('B',self.t('common.cancel'))])
 
     def _gate_click(self,n):
         self.idx=n; self._move('ok')
@@ -687,15 +713,15 @@ class DesktopUI:
     def draw_loading(self):
         lang=self.lang
         self._header(self.rel.name if self.rel else None)
-        self._heading(self.t('正在启动游戏','Launching Game'),self.rel.name if self.rel else '')
+        self._heading(self.t('common.launching_game_2'),self.rel.name if self.rel else '')
         self._panel(16,124,608,268)
         self._icon('play',42,156,54)
-        self._T(112,166,self.t('正在准备 Ruffle 播放器…','Preparing Ruffle player…'),18,K.TEXT,True)
-        self._T(112,196,self.t('大游戏首次加载可能需要一些时间','Large games may take a moment on first load'),14,K.MUTED)
+        self._T(112,166,self.t('common.preparing_ruffle_player'),18,K.TEXT,True)
+        self._T(112,196,self.t('common.large_games_may_take_a_moment_on_first_l'),14,K.MUTED)
         self._R(112,240,472,9,4,K.SURFACE3)
         self._R(112,240,max(9,472*self.loading_pct/100),9,4,K.ACCENT)
-        self._T(112,278,self.t('请不要关闭启动器或强制断电。','Do not close the launcher or power off.'),14,K.MUTED)
-        self._footer([('',self.t('启动完成后会自动进入游戏窗口','The player window opens automatically when ready'))])
+        self._T(112,278,self.t('common.do_not_close_the_launcher_or_power_off'),14,K.MUTED)
+        self._footer([('',self.t('common.the_player_window_opens_automatically_wh'))])
 
     def draw_error(self):
         lang=self.lang
@@ -704,13 +730,13 @@ class DesktopUI:
         self._R(mx,my,mw,mh,20,K.SURFACE,K.DANGER,2)
         self._R(mx+24,my+22,40,40,12,K.DANGER_BG)
         self._icon('exit',mx+32,my+30,24)
-        self._T(mx+78,my+24,self.t('启动失败','Error'),23,K.TEXT,True)
-        self._T(mx+78,my+55,self.t('错误提示','ERROR'),11,K.DANGER,True)
+        self._T(mx+78,my+24,self.t('common.error'),23,K.TEXT,True)
+        self._T(mx+78,my+55,self.t('common.error_2'),11,K.DANGER,True)
         y=my+86
-        for sub in self._wrap(self.error_text or self.t('播放器无法启动，请检查 Ruffle 路径。','The player could not start. Check the Ruffle path.'),14,mw-48)[:4]:
+        for sub in self._wrap(self.error_text or self.t('common.the_player_could_not_start_check_the_ruf'),14,mw-48)[:4]:
             self._T(mx+24,y,sub,14,K.TEXT2); y+=21
-        self._button(mx+24,my+mh-74,mw-48,42,self.t('返回','Back'),'secondary',True,lambda:self._move('back'))
-        self._footer([('A / B',self.t('关闭提示','Close'))])
+        self._button(mx+24,my+mh-74,mw-48,42,self.t('common.back'),'secondary',True,lambda:self._move('back'))
+        self._footer([('A / B',self.t('common.close'))])
 
     # ---------- screenshot / demo support ----------
     def screenshot(self,page,outpath,lang='zh'):
@@ -748,14 +774,14 @@ def main():
                 subprocess.run(['import','-window',wid,str(out/name)],check=True,timeout=8)
             except Exception:
                 pass
-        app.page='home'; app.idx=0; app.message=app.t('准备就绪 · 选择游戏库开始','Ready · open the game library'); app.tone='accent'; app.render(); snap('desktop-home-'+args.lang+'.png')
+        app.page='home'; app.idx=0; app.message=app.t('demo.ready_open_the_game_library'); app.tone='accent'; app.render(); snap('desktop-home-'+args.lang+'.png')
         app.page='library'; app.idx=0; app.message=''; app.tone='muted'; app.render(); snap('desktop-library-'+args.lang+'.png')
         app._load_game(app.library[0]); app.profile={'schema':1,'bindings':{'east':'space','west':'x','north':'z','d-pad-up':'up','d-pad-down':'down','d-pad-left':'left','d-pad-right':'right'},'turbo':{'east':'off','west':'hold','north':'toggle'}}; app.page='game'; app.idx=0; app.render(); snap('desktop-game-'+args.lang+'.png')
-        app.page='controls'; app.idx=0; app.message=app.t('已自动保存','Saved automatically'); app.tone='accent'; app.render(); snap('desktop-controls-'+args.lang+'.png')
-        app.page='confirm'; app.dialog_kind='restore'; app.idx=0; app.confirm_label=app.t('备份 01  ·  2026-12-30 12:00','Backup 01  ·  2026-12-30 12:00'); app.render(); snap('desktop-restore-confirm-'+args.lang+'.png')
+        app.page='controls'; app.idx=0; app.message=app.t('demo.saved_automatically'); app.tone='accent'; app.render(); snap('desktop-controls-'+args.lang+'.png')
+        app.page='confirm'; app.dialog_kind='restore'; app.idx=0; app.confirm_label=app.t('demo.backup_01_2026_12_30_12_00'); app.render(); snap('desktop-restore-confirm-'+args.lang+'.png')
         app.page='gate'; app.dialog_kind='gate'; app.idx=1; app.render(); snap('desktop-before-launch-'+args.lang+'.png')
         app.page='loading'; app.loading_pct=68; app.render(); snap('desktop-loading-'+args.lang+'.png')
-        app.error_text=app.t('Ruffle 播放器不可用：请重新选择可执行文件。','Ruffle player unavailable: choose the executable again.'); app.page='error'; app.render(); snap('desktop-error-'+args.lang+'.png')
+        app.error_text=app.t('demo.ruffle_player_unavailable_choose_the_exe'); app.page='error'; app.render(); snap('desktop-error-'+args.lang+'.png')
         root.destroy(); return
     app=DesktopUI(root)
     root.update_idletasks(); app.render()

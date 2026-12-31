@@ -1,7 +1,6 @@
 /* Gamesboom Flash overlay design system: one token set, reusable components. */
 #include <math.h>
 
-static bool ui_en;
 #define TR(zh,en) (ui_en ? (en) : (zh))
 
 /* Tokens: OLED-first dark palette, one mint accent, warm warning, coral danger. */
@@ -23,14 +22,30 @@ static const SDL_Color UI_WARN     = {255, 190, 105, 255};
 static const SDL_Color UI_DANGER   = {255, 112, 126, 255};
 static const SDL_Color UI_DANGER_BG= { 58, 24, 32, 255};
 
-/* Spacing: 4 / 8 / 12 / 16 / 20 / 24 / 32. Radius: 8 / 12 / 16 / 999. */
-#define UI_PAD 16
-#define UI_GAP 8
+/* Spacing scale (px): 4 / 8 / 12 / 16 / 24 / 32. */
+#define UI_SPACE_4 4
+#define UI_SPACE_8 8
+#define UI_SPACE_12 12
+#define UI_SPACE_16 16
+#define UI_SPACE_24 24
+#define UI_SPACE_32 32
+#define UI_PAD UI_SPACE_16
+#define UI_GAP UI_SPACE_8
 
 static int tw(TTF_Font *f, const char *s) {
     int w = 0;
     if (!s || !*s || TTF_SizeUTF8(f, s, &w, NULL) != 0) return 0;
     return (int)(w / ui_density + 0.5f);
+}
+/* Rendered line box height, used for optical vertical centering. */
+static int th(TTF_Font *f) {
+    int h = 0;
+    if (!f || TTF_SizeUTF8(f, "Ag", NULL, &h) != 0 || h <= 0) return 0;
+    return (int)(h / ui_density + 0.5f);
+}
+static int ui_center_y(int y, int h, TTF_Font *f) {
+    int line = th(f);
+    return line > 0 && line < h ? y + (h - line) / 2 : y;
 }
 static void ink(SDL_Renderer *r, int R, int G, int B, int A) {
     SDL_SetRenderDrawColor(r, (Uint8)R, (Uint8)G, (Uint8)B, (Uint8)(A * ui_alpha / 255));
@@ -124,7 +139,7 @@ static void icon(SDL_Renderer *r, int kind, int x, int y, int S) {
 }
 static const char *game_title(void) {
     const char *e = getenv("FLASH_GAME_TITLE");
-    return e && *e ? e : TR("Flash 游戏", "Flash Game");
+    return e && *e ? e : I18N("overlay.flash_game");
 }
 
 /* Forward declarations: components live in ui-kit.h, included after the base
@@ -140,12 +155,18 @@ static bool ui_text_fit(SDL_Renderer *r,TTF_Font *f,int x,int y,int maxw,SDL_Col
 static const char *ui_shorten(const char *src,char *buf,size_t n,size_t maxchars);
 
 #ifdef NGP_FREE_KEYS
-static const char *ui_name(int i){return (ui_en && i>=0 && i<NKEY)?names_en[i]:names[i];}
+static const char *ui_name(int i){
+    static const char *keys[NKEY]={"overlay.a","overlay.b","overlay.x","overlay.y","overlay.l1","overlay.r1","overlay.l2","overlay.r2","overlay.l3","overlay.r3","overlay.select_3","overlay.start","overlay.d_pad_up","overlay.d_pad_down","overlay.d_pad_left","overlay.d_pad_right","overlay.l_stick_up","overlay.l_stick_down","overlay.l_stick_left","overlay.l_stick_right","overlay.r_stick_up","overlay.r_stick_down","overlay.r_stick_left","overlay.r_stick_right"};
+    return (i>=0&&i<NKEY)?I18N(keys[i]):"";
+}
 #endif
 #ifdef NGP_SESSION_MOUSE
-static const char *ui_source_name(int i){return (ui_en && i>=0 && i<4)?source_names_en[i]:source_names[i];}
+static const char *ui_source_name(int i){
+    static const char *keys[4]={"overlay.pointer_source_none","overlay.pointer_source_left","overlay.pointer_source_right","overlay.pointer_source_dpad"};
+    return I18N(keys[i&3]);
+}
 static const char *ui_source_desc(int i){
-    if(ui_en){static const char *d[]={"Do not move the pointer","Control the pointer with the left stick","Control the pointer with the right stick","Control the pointer with the D-pad"};return d[i&3];}
-    static const char *d[]={"不移动指针","用左摇杆控制指针","用右摇杆控制指针","用十字键控制指针"};return d[i&3];
+    static const char *keys[4]={"overlay.do_not_move_the_pointer","overlay.control_the_pointer_with_the_left_stick","overlay.control_the_pointer_with_the_right_stick","overlay.control_the_pointer_with_the_d_pad"};
+    return I18N(keys[i&3]);
 }
 #endif

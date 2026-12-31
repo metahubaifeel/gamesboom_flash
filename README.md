@@ -1,11 +1,16 @@
 # Gamesboom Flash · gamesboom_flash
 
+[![Release](https://img.shields.io/github/v/release/metahubaifeel/gamesboom_flash?include_prereleases&label=release)](https://github.com/metahubaifeel/gamesboom_flash/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-5ee7c3)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-R36S%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-5ee7c3)](#安装方法)
+[![i18n](https://img.shields.io/badge/i18n-zh--CN%20%7C%20en--US-5ee7c3)](docs/i18n.md)
+
 简体中文 | [English](README.en.md)
 
 **在 R36S 掌机和 Windows / macOS / Linux 电脑上运行本地 Flash（SWF）游戏的统一启动器。**  
 不刷机，不改系统全局输入，不捆绑游戏和播放器；一个项目同时提供掌机顶层 Flash 入口、游戏内 FN 菜单和桌面启动器。
 
-[下载 0.3.0-alpha.1](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.3.0-alpha.1) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.3.0-alpha.1/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md)
+[下载 0.4.0-alpha.1](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.1) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.1/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
 
 ## 项目定位
 
@@ -15,12 +20,12 @@
 
 ## 当前状态与真实证据
 
-当前版本：**0.3.0-alpha.1**（预发布，UI 重做版本）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
+当前版本：**0.4.0-alpha.1**（预发布，UI 重做版本）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
 
 | 项目 | 当前状态 | 证据 |
 |---|---|---|
 | 掌机 ES 顶层 Flash 入口 | 已实机确认：开机直接进入 **Gamesboom Flash**；主题海报、OpenMoji 键盘/鼠标/手柄图、9 款游戏列表可见 | 真机截图 `docs/images/es-flash.png` |
-| 游戏内 FN 菜单 UI（0.3.0） | 已重写为设计 token + 可复用组件；宿主软件渲染真实页面通过，ARM64 `quick-menu.so` 已构建并部署到卡 | 实际渲染截图与主机测试；**新 UI 尚待实体手柄回归确认** |
+| 游戏内 FN 菜单 UI（0.4.0） | 设计 token + 可复用组件 + 页面动效 + 中英文 locale；已构建并部署到 ArkOS4Clone 测试机，真机 session.log 确认 `quick-menu.so` 启动与 1x 指针加载 | 实际渲染截图、主机测试、真机加载日志；**实体手柄手感仍需用户确认** |
 | “继续游戏”退回 ES 的崩溃 | 已定位根因：退出菜单路径在 `TTF_Quit()` 之后关闭第二个字体，触发 `player exit=-11` SIGSEGV；已调整顺序并加注释 | 设备 `session.log` 证据 + 修复代码；待实机确认 |
 | 启动器 UI（`handheld.py` / SDL+Cairo） | 主页、游戏库、详情/操作、按键与连发、手柄测试、备份/还原、启动前检查、加载、错误、退出确认、中英文切换全部重做 | 同一套真实渲染代码输出 640×480 与 1024×768 截图 |
 | 桌面启动器 UI（`desktop.pyw` / Tk） | 主页、游戏库、详情、按键与连发、还原确认、启动前提示、加载、错误提示重做 | Xvfb 下实际 Tk 窗口截图；Python 编译检查 |
@@ -67,7 +72,7 @@ python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name 
 
 | 目标 | 状态 | 说明 |
 |---|---|---|
-| R36S · ArkOS4Clone 20261008 | 实机进入过 ES Flash、主题和游戏列表；0.3.0 新 UI 待实体手柄回归 | 主要开发目标；RK3326，1GB 内存，已配置 zram + swap |
+| R36S · ArkOS4Clone 20261008 | 实机进入过 ES Flash、主题和游戏列表；0.4.0 新 UI、动效、1x 指针已部署并确认加载 | 主要开发目标；RK3326，1GB 内存，已配置 zram + swap |
 | R36S · ArkOS | 适配器与安装脚本已提供，未完成同等级真机验证 | 需要已有 Ruffle Handheld 播放器 |
 | R36S · ROCKNIX | 适配器与安装脚本已提供；Wayland/Sway 环境保留 | 未完成本轮新 UI 实机验证 |
 | Windows 10/11 桌面 | UI 与 Python 编译通过检查；Ruffle Desktop 路径自动检测 | 未在本次改动中运行真实 Windows 播放器 |
@@ -96,6 +101,7 @@ python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name 
 <img src="docs/images/ui-overlay-home-zh.png" width="48%" alt="游戏内菜单首页：左侧导航、右侧详情">
 <img src="docs/images/ui-overlay-controls-zh.png" width="48%" alt="按键映射页">
 <img src="docs/images/ui-overlay-pointer-zh.png" width="48%" alt="鼠标指针来源设置">
+<img src="docs/images/ui-overlay-pointer-en.png" width="48%" alt="Mouse pointer source page in English">
 <img src="docs/images/ui-overlay-stick-test-zh.png" width="48%" alt="手柄与摇杆测试页">
 <img src="docs/images/ui-overlay-key-picker-zh.png" width="48%" alt="键盘按键选择页">
 <img src="docs/images/ui-overlay-restore-confirm-zh.png" width="48%" alt="还原进度确认弹窗">
@@ -115,6 +121,7 @@ python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name 
 <img src="docs/images/ui-launcher-restore-confirm-zh.png" width="48%" alt="还原确认弹窗">
 <img src="docs/images/ui-launcher-error-zh.png" width="48%" alt="错误提示弹窗">
 <img src="docs/images/ui-launcher-home-en.png" width="48%" alt="启动器英文界面">
+<img src="docs/images/ui-launcher-controls-en.png" width="48%" alt="启动器英文按键与连发页面">
 <img src="docs/images/ui-launcher-home-1024.png" width="48%" alt="启动器 1024×768 效果">
 </p>
 
@@ -151,6 +158,10 @@ python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name 
 ## 兼容性
 
 完整逐项记录与证据等级见 [compat/results.json](compat/results.json)。`build-only` 仅表示代码可构建/编译，`offscreen` 表示宿主渲染或测试通过，`hardware` 表示在实体设备上验收；未达到 `hardware` 的项目不写成稳定通过。播放器使用 Ruffle Handheld 原生 `native_v020`/多文件构建，并通过 SHA-256 固定；项目不重新分发 Ruffle 二进制。
+
+动效与可访问性：页面切换使用共享元素转场与 30ms 错峰入场，token 见 `motion.py` / `overlay/motion.h`；设置 `GAMESBOOM_REDUCED_MOTION=1`（或 `FLASH_REDUCED_MOTION=1`）可关闭全部动效。
+
+多语言：界面文案抽到 `locales/zh-CN.json` / `locales/en-US.json`，命名采用 `namespace.key`；桌面与掌机启动器通过 `i18n.py` 读取并持久化语言选择，覆盖层通过 `tools/gen_locales.py` 生成的 C 表读取，缺失 key 自动回退到英文。详见 [docs/i18n.md](docs/i18n.md)。
 
 测试命令：
 

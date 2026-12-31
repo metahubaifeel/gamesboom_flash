@@ -45,7 +45,7 @@ static KeyOwners cap_owners(int vk,const int draft[NKEY]){
 #ifndef NGP_SESSION_MOUSE
  if(!o.count){
     const int *dir=arrows_template()?(const int[]){38,40,37,39}:(const int[]){'W','S','A','D'};
-    const char *pad[]={"十字↑","十字↓","十字←","十字→"};
+    const char *pad[]={I18N("overlay.pad_up"),I18N("overlay.pad_down"),I18N("overlay.pad_left"),I18N("overlay.pad_right")};
     for(int j=0;j<4;j++)if(vk==dir[j]){snprintf(o.list,sizeof(o.list),"%s",pad[j]);o.first=pad[j];o.count=1;break;}
  }
 #endif
@@ -58,12 +58,12 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  /* top bar */
  bool ok=text(r,f,20,12,UI_TEXT,"Gamesboom");
  ok=ok&&text(r,f,20+tw(f,"Gamesboom")+6,12,UI_ACCENT,"Flash");
- ok=ok&&text(r,small,620-tw(small,TR("按键映射","Controls")),17,UI_MUTED,TR("按键映射","Controls"));
+ ok=ok&&text(r,small,620-tw(small,I18N("overlay.controls")),17,UI_MUTED,I18N("overlay.controls"));
  ui_round_rect(r,0,56,640,1,0,UI_STROKE);
  char title[160],cur[64];
  snprintf(title,sizeof(title),"%s  →  %s",ui_name(row),label(vk,cur));
  ok=ok&&ui_text_fit(r,f,20,66,590,UI_TEXT,title);
- ok=ok&&ui_text_fit(r,small,20,96,600,UI_MUTED,TR("选择要发送给 Flash 游戏的键盘键 / 鼠标动作（字母不是文字识别）","Pick the keyboard key or mouse action sent to the Flash game (not OCR)"));
+ ok=ok&&ui_text_fit(r,small,20,96,600,UI_MUTED,I18N("overlay.pick_the_keyboard_key_or_mouse_action_se"));
  ui_panel(r,16,120,608,258,16,UI_SURFACE,UI_STROKE);
  int top=130;
  for(int i=0;i<NCAPS;i++){
@@ -80,49 +80,48 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
     KeyOwners o=cap_owners(c->vk,draft);int width=c->width*56-4;
     char lab[64];const char *raw=label(c->vk,lab);
     const char *lbl=raw;char shortlbl[32];
-    if(c->vk==MOUSE_LEFT_ACTION)lbl=TR("左键","LMB");
-    else if(c->vk==MOUSE_RIGHT_ACTION)lbl=TR("右键","RMB");
-    else if(c->vk==NATIVE_SYSTEM)lbl=TR("原生","Native");
-    else if(c->vk==0)lbl=TR("空","None");
+    if(c->vk==MOUSE_LEFT_ACTION)lbl=I18N("overlay.lmb");
+    else if(c->vk==MOUSE_RIGHT_ACTION)lbl=I18N("overlay.rmb");
+    else if(c->vk==NATIVE_SYSTEM)lbl=I18N("overlay.native");
+    else if(c->vk==0)lbl=I18N("overlay.none");
     (void)shortlbl;
     TTF_Font *kf=(strlen(lbl)<=1)?f:small;
     if(i==focus){
-        ui_round_rect(r,x-1,y-1,width+2,38,9,UI_ACCENT);
+        /* Selection border stays within the 36px cell so the 4px gutter and
+         * the key label never touch the frame. */
         ui_round_rect(r,x,y,width,36,8,UI_ACCENT);
+        ui_round_rect(r,x+2,y+2,width-4,32,6,UI_ACCENT);
         int lw=tw(kf,lbl);
-        ok=ok&&text(r,kf,x+(width-lw)/2,y+(36-tw(kf,"Ag"))/2-1,UI_ACCENT_INK,lbl);
+        ok=ok&&text(r,kf,x+(width-lw)/2,ui_center_y(y,36,kf),UI_ACCENT_INK,lbl);
     }else{
         ui_panel(r,x,y,width,36,8,UI_SURFACE2,UI_STROKE);
         int lw=tw(kf,lbl);
-        ok=ok&&text(r,kf,x+(width-lw)/2,y+(36-tw(kf,"Ag"))/2-1,enabled?UI_TEXT:UI_DIM,lbl);
+        ok=ok&&text(r,kf,x+(width-lw)/2,ui_center_y(y,36,kf),enabled?UI_TEXT:UI_DIM,lbl);
         if(o.count)ui_disc(r,x+width-6,y+6,2,UI_ACCENT2);
     }
  }
  char detail[220],vlabel[64];
  KeyOwners here=cap_owners(caps[focus].vk,draft);
- snprintf(detail,sizeof(detail),"%s  ←  %s",label(caps[focus].vk,vlabel),here.count?here.list:TR("暂无绑定","No action"));
+ snprintf(detail,sizeof(detail),"%s  ←  %s",label(caps[focus].vk,vlabel),here.count?here.list:I18N("overlay.no_action"));
  ok=ok&&ui_text_fit(r,small,20,386,550,UI_ACCENT,detail);
- const char *note=TR("A 替换为所选键 · Y 追加组合动作 · 圆点 = 其它手柄键也在用",
-                     "A replaces · Y adds a combo · dot = shared with another control");
+ const char *note=I18N("overlay.a_replaces_y_adds_a_combo_dot_shared_wit");
 #ifdef NGP_SESSION_MOUSE
- if(row==SELECT_ROW||row==START_ROW)note=TR("改绑后单放点按；Select + Start 仍直接退出游戏",
-                                           "Custom tap fires on release; Select + Start still exits");
- if(pointer_owns_row(row,draft_src))note=TR("这组方向正控制鼠标；更改指针来源后恢复按键",
-                                             "These directions drive the pointer; change pointer source to use them");
+ if(row==SELECT_ROW||row==START_ROW)note=I18N("overlay.custom_tap_fires_on_release_select_start");
+ if(pointer_owns_row(row,draft_src))note=I18N("overlay.these_directions_drive_the_pointer_chang");
 #endif
  ok=ok&&ui_text_fit(r,small,20,410,600,UI_MUTED,note);
  ui_round_rect(r,0,430,640,1,0,UI_STROKE);
  const SDL_Color key=UI_ACCENT,lab=UI_TEXT2;
  int x=18;
  ok=ok&&text(r,small,x,442,key,"A");x+=tw(small,"A")+4;
- ok=ok&&text(r,small,x,442,lab,TR("设定","Set"));x+=tw(small,TR("设定","Set"))+11;
+ ok=ok&&text(r,small,x,442,lab,I18N("overlay.set"));x+=tw(small,I18N("overlay.set"))+11;
  ok=ok&&text(r,small,x,442,key,"X");x+=tw(small,"X")+4;
- ok=ok&&text(r,small,x,442,lab,TR("移除","Remove"));x+=tw(small,TR("移除","Remove"))+11;
+ ok=ok&&text(r,small,x,442,lab,I18N("overlay.remove"));x+=tw(small,I18N("overlay.remove"))+11;
  ok=ok&&text(r,small,x,442,key,"Y");x+=tw(small,"Y")+4;
- ok=ok&&text(r,small,x,442,lab,TR("组合","Add"));x+=tw(small,TR("组合","Add"))+11;
+ ok=ok&&text(r,small,x,442,lab,I18N("overlay.add"));x+=tw(small,I18N("overlay.add"))+11;
  ok=ok&&text(r,small,x,442,key,"B");x+=tw(small,"B")+4;
- ok=ok&&text(r,small,x,442,lab,TR("完成","Done"));x+=tw(small,TR("完成","Done"))+11;
- ok=ok&&text(r,small,x,442,UI_MUTED,TR("M 丢弃","M discard"));
- if(ok)SDL_RenderPresent(r);
+ ok=ok&&text(r,small,x,442,lab,I18N("overlay.done"));x+=tw(small,I18N("overlay.done"))+11;
+ ok=ok&&text(r,small,x,442,UI_MUTED,I18N("overlay.m_discard"));
+ if(ok)ui_present(r);
  return ok;
 }

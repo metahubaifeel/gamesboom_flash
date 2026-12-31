@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to Gamesboom Flash are documented here. Versions follow
+[Semantic Versioning](https://semver.org/) with pre-release identifiers.
+
+## [0.4.0-alpha.1] - 2026-12-31
+
+### Added
+
+- Unified motion system (`motion.py`, `overlay/motion.h`) with 150/250/400 ms
+  duration tokens, a 30 ms stagger, cubic-bezier easing (standard, emphasized,
+  ease-out-quint, ease-out-expo) and spring parameters.
+- Page transitions in the SDL/Cairo launcher and in-game overlay using
+  transform + opacity only, plus FLIP-style shared title transitions and
+  staggered list/card entrances.
+- `GAMESBOOM_REDUCED_MOTION=1` / `FLASH_REDUCED_MOTION=1` reduced-motion mode.
+- Flat `locales/zh-CN.json` and `locales/en-US.json` catalogs using
+  `namespace.key`; `i18n.py` lookup with base-language and `en-US` fallback,
+  persistent language preference, and a C generator (`tools/gen_locales.py`)
+  for the in-game overlay.
+- Hand-written 24×24 SVG brand mark (`theme/ui/icons/gamesboom-mark.svg`) with
+  `currentColor`, round caps/joins and a single compressed path.
+- Explicit 1x (12×18) and 2x (24×36) cursor assets with a documented hotspot.
+
+### Fixed
+
+- Cursor was too large on R36S: logical size reduced from 24×36 to 12×18 with
+  crisp 2x HiDPI asset selection and exact hotspot alignment via rounding.
+- Key-selection frame and keycap/text overlap in launcher and overlay controls:
+  consistent 4/8/12/16/24/32 spacing, 1.45 body line-height, real glyph height
+  centering, selection borders kept inside their grid cell.
+- OVERLAY home key-binding rows now use discrete card surfaces; pointer source
+  rows use consistent card states and localized names.
+
+### Changed
+
+- Interactive components expose default / focus-visible / active / disabled /
+  loading states; launcher gives short pressed feedback on confirm.
+- README screenshots regenerated from current real render paths for overlay,
+  launcher and desktop (zh/en, 640×480 and 1024×768).
+- Test suite expanded to cover cursor assets/hotspot, SVG icon spec, spacing
+  tokens, motion curves/reduced-motion, locale completeness/fallback and
+  generated overlay locale output.

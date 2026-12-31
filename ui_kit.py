@@ -4,6 +4,7 @@ Every page is built from these pieces. Coordinates are logical 640x480 units;
 Screen scales the whole canvas to the real display.
 """
 from pathlib import Path
+import i18n
 
 BG=(8,11,16); SURFACE=(17,22,31); SURFACE2=(24,31,43); SURFACE3=(32,41,56)
 STROKE=(43,55,74); SELECT=(31,48,59); TEXT=(244,248,252); TEXT2=(186,197,212)
@@ -13,22 +14,31 @@ DANGER_BG=(58,24,32)
 
 # Type scale / spacing / radius / control heights
 F_DISPLAY=34; F_TITLE=23; F_BODY=18; F_SMALL=14; F_TINY=11
-S4,S8,S12,S16,S20,S24=4,8,12,16,20,24
+S4,S8,S12,S16,S24,S32=4,8,12,16,24,32
+LINE_BODY=1.45
 R_SMALL,R_CARD,R_DIALOG,R_PILL=8,16,20,999
 H_ROW=46; H_BUTTON=42; H_TOPBAR=56; H_FOOTER=46
 
 ICON_DIR=Path(__file__).resolve().parent/'theme'/'ui'/'icons'
-_I = lambda zh,en: en
-
-def t(lang,zh,en): return zh if lang=='zh' else en
+def t(lang,key,**fmt): return i18n.translate(lang,key,**fmt)
 
 def panel(ui,x,y,w,h,r=R_CARD,fill=SURFACE,stroke=STROKE,border=1):
     ui.round_rect(x,y,w,h,r,fill,stroke=stroke,stroke_w=border)
 
-def focus_panel(ui,x,y,w,h,selected=False,danger=False,r=R_CARD):
-    fill=DANGER_BG if (selected and danger) else SELECT if selected else SURFACE2
-    stroke=DANGER if (selected and danger) else ACCENT if selected else STROKE
-    ui.round_rect(x,y,w,h,r,fill,stroke=stroke,stroke_w=2 if selected else 1)
+def focus_panel(ui,x,y,w,h,selected=False,danger=False,r=R_CARD,pressed=False,disabled=False,loading=False):
+    """States: default / focus-visible(selected) / active(pressed) / disabled / loading."""
+    if disabled:
+        fill=SURFACE2; stroke=STROKE; active=False
+    elif pressed and selected:
+        fill=(45,72,82) if not danger else (78,31,42); stroke=DANGER if danger else ACCENT; active=True
+    elif selected:
+        fill=DANGER_BG if danger else SELECT; stroke=DANGER if danger else ACCENT; active=True
+    else:
+        fill=SURFACE2; stroke=STROKE; active=False
+    ui.round_rect(x,y,w,h,r,fill,stroke=stroke,stroke_w=2 if (active and not disabled) else 1)
+    if loading:
+        ui.circle(x+w-18,y+h/2,3,ACCENT)
+        ui.circle(x+w-12,y+h/2,2,ACCENT2)
 
 def pill(ui,x,y,text,size=F_TINY,bg=SURFACE3,fg=TEXT2,pad=8,bold=False):
     w=ui.text_w(text,size,bold)+pad*2
@@ -41,11 +51,13 @@ def keycap(ui,x,y,w,h,label,active=False,size=F_SMALL):
     fill=ACCENT if active else SURFACE3; ink=ACCENT_INK if active else TEXT
     ui.round_rect(x,y,w,h,7,fill,stroke=ACCENT if active else STROKE,stroke_w=1)
     tw=ui.text_w(label,size,True)
-    ui.text(x+(w-tw)/2,y+(h+size)/2-4,label,size,ink,True)
+    ui.text(x+(w-tw)/2,y+h/2+size*0.35,label,size,ink,True)
 
-def button(ui,x,y,w,h,label,variant='secondary',focused=False,disabled=False):
-    if disabled:
+def button(ui,x,y,w,h,label,variant='secondary',focused=False,disabled=False,pressed=False,loading=False,hover=False):
+    if disabled or loading:
         fill=SURFACE2; stroke=STROKE; fg=DIM
+    elif pressed:
+        fill=ACCENT2 if variant=='primary' else SURFACE3; stroke=ACCENT; fg=ACCENT_INK if variant=='primary' else TEXT
     elif variant=='primary':
         fill=ACCENT; stroke=ACCENT; fg=ACCENT_INK
     elif variant=='danger':
@@ -54,9 +66,11 @@ def button(ui,x,y,w,h,label,variant='secondary',focused=False,disabled=False):
         fill=(54,42,24); stroke=WARN if focused else (92,72,38); fg=WARN
     else:
         fill=SELECT if focused else SURFACE2; stroke=ACCENT if focused else STROKE; fg=TEXT if focused else TEXT2
-    ui.round_rect(x,y,w,h,12 if h>=36 else 9,fill,stroke=stroke,stroke_w=2 if focused and variant!='primary' else 1)
+    ui.round_rect(x,y,w,h,12 if h>=36 else 9,fill,stroke=stroke,stroke_w=2 if ((focused or hover or pressed) and variant!='primary' and not disabled) else 1)
     tw=ui.text_w(label,F_SMALL,True)
     ui.text(x+(w-tw)/2,y+(h+F_SMALL)/2-5,label,F_SMALL,fg,True)
+    if loading:
+        ui.circle(x+18,y+h/2,3,ACCENT)
 
 def footer(ui,hints,y=434):
     ui.line(0,y,640,y,STROKE,1)

@@ -3,8 +3,6 @@
 enum { MOUSE_LEFT_ACTION=241, MOUSE_RIGHT_ACTION=242 };
 enum { PTR_NONE=0, PTR_LEFT, PTR_RIGHT, PTR_DPAD };
 static const char *source_ids[]={"none","left_stick","right_stick","dpad"};
-static const char *source_names[]={"无","左摇杆","右摇杆","十字键"};
-static const char *source_names_en[]={"None","Left Stick","Right Stick","D-pad"};
 static int mouse_src, draft_src;
 static bool positioned;
 static float mx,my;

@@ -57,6 +57,9 @@ def find_player(movie, root, multi):
     candidates = []
     if override:
         candidates.append(Path(override))
+    # The stock gamepad frontend may ignore SDL keyboard edges entirely.
+    # Prefer the optional keyboard-capable build installed on this card only.
+    candidates.append(root / "gamesboom_flash/player/ruffle-native-keys")
     suffix = "native_v020/ruffle-native.aarch64"
     multi_bin = "native_multifile/ruffle-native-multifile.aarch64"
     for base in (root, Path("/roms"), Path("/storage/roms")):
@@ -246,7 +249,13 @@ def apply_root_branding(root, state_root, log):
 def launch(args):
     root = find_rom_root(args.rom_root)
     movie, rel = safe_game(root, args.swf)
-    multi = movie.parent != (root / "flash").resolve()
+    # Optional native companion entry: foo.swf + foo.startrail marker.
+    # Lets a standalone SDL game live beside SWF titles without Ruffle parsing it.
+    if movie.with_name(movie.stem + ".startrail").is_file():
+        helper = root / "ports" / "startrail" / "launch.sh"
+        if not helper.is_file():
+            raise UserError("Native companion runtime missing: " + str(helper))
+        return subprocess.run(["/bin/bash", str(helper)]).returncode or 0
     flash_root = (root / "flash").resolve()
     multi = movie.parent != flash_root
     player = find_player(movie, root, multi)
@@ -295,10 +304,16 @@ def launch(args):
         data = session / "ruffle_data"
         data.mkdir()
         # Session keeps only links to the selected SWF and its own sibling assets.
-        for item in movie.parent.iterdir():
+        # A top-level entry may have a private asset directory outside the
+        # ES scan tree. Keep its original game ID, storage and profile.
+        assets = state / "assets"
+        if not multi and assets.is_symlink():
+            raise UserError("Linked asset directory not supported")
+        source = assets if not multi and assets.is_dir() else movie.parent
+        for item in source.iterdir():
             if item == movie or item.name.startswith("."):
                 continue
-            if movie.parent == (root / "flash").resolve() and item.suffix.lower() == ".swf":
+            if source == flash_root and item.suffix.lower() == ".swf":
                 continue
             if item.name.lower() in ("movie.swf", "storage", "config.ron"):
                 raise UserError("Reserved asset name in game folder: " + item.name)
@@ -354,6 +369,10 @@ def launch(args):
             "MALLOC_MMAP_THRESHOLD_": os.environ.get("GAMESBOOM_MALLOC_MMAP", "131072"),
             "PYTHONDONTWRITEBYTECODE": "1",
         })
+        if player.name == "ruffle-native-keys":
+            env["GAMESBOOM_RESUME_CLOCK"] = "1"
+        else:
+            env.pop("GAMESBOOM_RESUME_CLOCK", None)
         # Optional extra controller rows (e.g. another R36S pad revision).
         extra = os.environ.get("GAMESBOOM_EXTRA_CONTROLLER_CONFIG") or os.environ.get("JJF_EXTRA_CONTROLLER_CONFIG")
         if extra:

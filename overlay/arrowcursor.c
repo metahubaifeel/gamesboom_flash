@@ -4,13 +4,19 @@
  * visible on this setup; the old crosshair shim was double-layered. This shim
  * hides any SDL cursor and paints ONE crisp white arrow with a black outline
  * into the game's GL framebuffer in SDL_GL_SwapWindow. Position comes from the
- * same SDL_WarpMouseInWindow calls quick-menu uses to move the pointer. */
+ * same SDL_WarpMouseInWindow calls quick-menu uses to move the pointer.
+ *
+ * Size/hotspot contract: 12x18 logical pixels at 1x, 24x36 physical pixels at
+ * HiDPI (>=1.5x). Both assets share the same tip at bitmap cell (1,1); drawing
+ * offsets by the pixel scale so the tip is exactly on the mouse coordinate. */
 #define _GNU_SOURCE
 #include <SDL.h>
 #include <dlfcn.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include "cursor-assets.h"
 
 typedef void (*swap_fn)(SDL_Window *);
 typedef void (*warp_fn)(SDL_Window *, int, int);
@@ -44,29 +50,10 @@ static gl_bindfb p_bindfb; static gl_uint p_enable, p_disable, p_clear;
 static gl_isen p_isen; static gl_mask p_mask; static gl_scissor p_scissor;
 static gl_clearcolor p_clearcolor;
 
-static const char *const ARROW[] = {
-    "X...........",
-    "XX..........",
-    "XXX.........",
-    "XXXX........",
-    "XXXXX.......",
-    "XXXXXX......",
-    "XXXXXXX.....",
-    "XXXXXXXX....",
-    "XXXXXXXXX...",
-    "XXXXXXXXXX..",
-    "XXXXXXXXXXX.",
-    "XXXXXXXXXXXX",
-    "XXXXXXX.....",
-    "XXXX..XX....",
-    "XX....XX....",
-    "X.....XX....",
-    ".......XX...",
-    "........XX..",
-};
-#define ARROW_W 12
-#define ARROW_H 18
-#define ARROW_SCALE 2
+/* Cursor bitmaps live in cursor-assets.h as explicit 1x and 2x icon assets. */
+static int cursor_scale_for(float sx) {
+    return sx >= 1.5f ? 2 : 1;
+}
 
 static void resolve_gl(void) {
     if (arrow_ready) return;
@@ -94,6 +81,19 @@ static void rect(int w, int h, int x, int y, int rw, int rh, float c) {
     p_clear(0x4000);
 }
 
+static void draw_mask(int dw, int dh, int px, int py, int s,
+                      const char *const *rows, int cols, int nrows, char ink, float color) {
+    for (int y = 0; y < nrows; y++) {
+        int x = 0;
+        while (x < cols) {
+            if (rows[y][x] != ink) { x++; continue; }
+            int x0 = x;
+            while (x < cols && rows[y][x] == ink) x++;
+            rect(dw, dh, px + x0 * s, py + y * s, (x - x0) * s, s, color);
+        }
+    }
+}
+
 static void draw_arrow(SDL_Window *win) {
     if (cur_x < 0 || cur_y < 0) {
         int ww = 640, wh = 480;
@@ -107,8 +107,14 @@ static void draw_arrow(SDL_Window *win) {
     SDL_GetWindowSize(win, &ww, &wh);
     if (dw < 1 || dh < 1 || ww < 1 || wh < 1) return;
     float sx = (float)dw / ww, sy = (float)dh / wh;
-    int px = (int)(cur_x * sx), py = (int)(cur_y * sy);
-    int s = (int)(ARROW_SCALE * sx + 0.5f); if (s < 1) s = 1;
+    int px = (int)lroundf(cur_x * sx), py = (int)lroundf(cur_y * sy);
+    int s = cursor_scale_for(sx < sy ? sy : sx);
+    const char *const *rows = s == 2 ? CURSOR_2X : CURSOR_1X;
+    int cols = s == 2 ? CURSOR_2X_W : CURSOR_1X_W;
+    int nrows = s == 2 ? CURSOR_2X_H : CURSOR_1X_H;
+    /* Bitmap cell (1,1) is the white tip; offset it by the scale so the tip,
+     * not the outline, sits exactly on SDL's mouse coordinate. */
+    int ox = px - CURSOR_HOTSPOT * s, oy = py - CURSOR_HOTSPOT * s;
 
     int fbo = 0, sc[4] = {0, 0, dw, dh};
     unsigned char mask[4] = {1, 1, 1, 1}; float clear[4] = {0, 0, 0, 1};
@@ -117,23 +123,9 @@ static void draw_arrow(SDL_Window *win) {
     unsigned char sc_on = p_isen(0x0C11);
     p_bindfb(0x8D40, 0); p_enable(0x0C11); p_mask(1, 1, 1, 1);
 
-    /* Black outline: expanded rows, then white arrow fill. */
-    for (int y = 0; y < ARROW_H; y++) {
-        int x = 0;
-        while (x < ARROW_W) {
-            if (ARROW[y][x] != 'X') { x++; continue; }
-            int x0 = x; while (x < ARROW_W && ARROW[y][x] == 'X') x++;
-            rect(dw, dh, px + x0 * s - 1, py + y * s - 1, (x - x0) * s + 2, s + 2, 0.0f);
-        }
-    }
-    for (int y = 0; y < ARROW_H; y++) {
-        int x = 0;
-        while (x < ARROW_W) {
-            if (ARROW[y][x] != 'X') { x++; continue; }
-            int x0 = x; while (x < ARROW_W && ARROW[y][x] == 'X') x++;
-            rect(dw, dh, px + x0 * s, py + y * s, (x - x0) * s, s, 1.0f);
-        }
-    }
+    /* Outline first, then the white fill, both from the same 1x/2x asset. */
+    draw_mask(dw, dh, ox, oy, s, rows, cols, nrows, '#', 0.0f);
+    draw_mask(dw, dh, ox, oy, s, rows, cols, nrows, 'X', 1.0f);
     p_bindfb(0x8D40, (unsigned)fbo);
     p_scissor(sc[0], sc[1], sc[2], sc[3]);
     p_clearcolor(clear[0], clear[1], clear[2], clear[3]);
@@ -141,7 +133,7 @@ static void draw_arrow(SDL_Window *win) {
     if (sc_on) p_enable(0x0C11); else p_disable(0x0C11);
     if (!logged) {
         logged = 1;
-        fprintf(stderr, "[cursor] software arrow cursor ready (%dx%d drawable)\n", dw, dh);
+        fprintf(stderr, "[cursor] software arrow cursor ready (%dx%d drawable, %dx asset, hotspot %d,%d)\n", dw, dh, s, CURSOR_HOTSPOT, CURSOR_HOTSPOT);
     }
 }
 

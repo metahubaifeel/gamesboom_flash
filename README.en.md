@@ -1,11 +1,16 @@
 # Gamesboom Flash · gamesboom_flash
 
+[![Release](https://img.shields.io/github/v/release/metahubaifeel/gamesboom_flash?include_prereleases&label=release)](https://github.com/metahubaifeel/gamesboom_flash/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-5ee7c3)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-R36S%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-5ee7c3)](#installation)
+[![i18n](https://img.shields.io/badge/i18n-zh--CN%20%7C%20en--US-5ee7c3)](docs/i18n.md)
+
 [简体中文](README.md) | English
 
 **One launcher for local Flash (SWF) games on R36S handhelds and Windows / macOS / Linux desktops.**  
 No flashing, no global input remapping, no bundled games or player; one project provides the top-level handheld Flash entry, the in-game FN menu and the desktop launcher.
 
-[Download 0.3.0-alpha.1](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.3.0-alpha.1) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.3.0-alpha.1/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md)
+[Download 0.4.0-alpha.1](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.1) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.1/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
 
 ## Project scope
 
@@ -15,12 +20,12 @@ No flashing, no global input remapping, no bundled games or player; one project 
 
 ## Current status and real evidence
 
-Current version: **0.3.0-alpha.1** (pre-release, UI redesign). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
+Current version: **0.4.0-alpha.1** (pre-release, UI redesign). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
 
 | Area | Current status | Evidence |
 |---|---|---|
 | Top-level ES Flash entry on handheld | Verified on device: boots straight into **Gamesboom Flash**; theme poster, OpenMoji keyboard/mouse/gamepad art and 9-game list visible | Device screenshot `docs/images/es-flash.png` |
-| In-game FN menu UI (0.3.0) | Rewritten with design tokens and reusable components; real host software-render pages pass; ARM64 `quick-menu.so` built and deployed to card | Actual code renders and host test; **new UI still needs a physical-gamepad retest** |
+| In-game FN menu UI (0.4.0) | Design tokens, reusable components, page motion and zh/en locales; built and deployed to the ArkOS4Clone test device; session.log confirms new `quick-menu.so` and 1x cursor load | Actual renders, host tests, device load log; **physical gamepad feel still needs user confirmation** |
 | “Resume game” returning to ES crash | Root cause found: menu exit closed a second font after `TTF_Quit()`, causing `player exit=-11` SIGSEGV; close order fixed and documented | Device `session.log` + code fix; waiting for device confirmation |
 | Launcher UI (`handheld.py` / SDL+Cairo) | Redesigned: home, library, detail/actions, controls/turbo, controller test, backups/restore, pre-launch check, loading, error, exit confirm, English/Chinese switch | Real renders from the same runtime code at 640×480 and 1024×768 |
 | Desktop launcher UI (`desktop.pyw` / Tk) | Redesigned: home, library, detail, controls/turbo, restore confirm, pre-launch prompt, loading, error prompt | Actual Tk window captures under Xvfb; Python compile check |
@@ -31,7 +36,7 @@ Current version: **0.3.0-alpha.1** (pre-release, UI redesign). Evidence levels a
 
 | Your system | Package | Requirements | How to start |
 |---|---|---|---|
-| **Windows 10/11** | `gamesboom_flash-*-windows.zip` from [the 0.3.0-alpha.1 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.3.0-alpha.1) | Python 3 (tick Add python.exe to PATH) + official [Ruffle Desktop](https://ruffle.rs/#downloads) | Extract → double-click **`Launch.cmd`** → choose library → open details → play |
+| **Windows 10/11** | `gamesboom_flash-*-windows.zip` from [the 0.4.0-alpha.1 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.1) | Python 3 (tick Add python.exe to PATH) + official [Ruffle Desktop](https://ruffle.rs/#downloads) | Extract → double-click **`Launch.cmd`** → choose library → open details → play |
 | **macOS** | `gamesboom_flash-*-macos.zip` | Python 3 + Ruffle Desktop | Extract → double-click **`Launch.command`** (right-click Open if blocked on first run) |
 | **Linux** | `gamesboom_flash-*-linux.zip` | `python3-tk` (Ubuntu/Debian: `sudo apt install python3-tk`) + Ruffle Desktop | Extract → run **`Launch.sh`** |
 | **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` or `-arkos.zip` | Existing Ruffle Handheld native player on card | Power off, remove card, extract `gamesboom_flash/` into the **EASYROMS root**; on a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once; boot and open **Gamesboom Flash** |
@@ -67,7 +72,7 @@ python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name 
 
 | Target | Status | Notes |
 |---|---|---|
-| R36S · ArkOS4Clone 20261008 | On-device ES Flash entry, theme and game list verified; 0.3.0 new UI awaits physical-gamepad retest | Main development target; RK3326, 1GB RAM, zram + swap configured |
+| R36S · ArkOS4Clone 20261008 | On-device ES Flash entry, theme and game list verified; 0.4.0 UI, motion and 1x cursor deployed and confirmed loaded | Main development target; RK3326, 1GB RAM, zram + swap configured |
 | R36S · ArkOS | Adapter and installer provided; not verified to the same hardware level | Requires existing Ruffle Handheld player |
 | R36S · ROCKNIX | Adapter and installer provided; Sway/Wayland environment preserved | New UI not verified on this card in this round |
 | Windows 10/11 desktop | UI and Python compile checks pass; Ruffle Desktop path auto-detection | Real Windows Ruffle playback not run in this change |
@@ -96,6 +101,7 @@ All screenshots below come from **actual running code**: in-game menu pages from
 <img src="docs/images/ui-overlay-home-zh.png" width="48%" alt="In-game menu home: left navigation and right details">
 <img src="docs/images/ui-overlay-controls-zh.png" width="48%" alt="Controls page">
 <img src="docs/images/ui-overlay-pointer-zh.png" width="48%" alt="Mouse pointer source page">
+<img src="docs/images/ui-overlay-pointer-en.png" width="48%" alt="Mouse pointer source page in English">
 <img src="docs/images/ui-overlay-stick-test-zh.png" width="48%" alt="Stick and controller test page">
 <img src="docs/images/ui-overlay-key-picker-zh.png" width="48%" alt="Keyboard key picker page">
 <img src="docs/images/ui-overlay-restore-confirm-zh.png" width="48%" alt="Restore confirmation dialog">
@@ -115,6 +121,7 @@ All screenshots below come from **actual running code**: in-game menu pages from
 <img src="docs/images/ui-launcher-restore-confirm-zh.png" width="48%" alt="Restore confirmation dialog">
 <img src="docs/images/ui-launcher-error-zh.png" width="48%" alt="Error dialog">
 <img src="docs/images/ui-launcher-home-en.png" width="48%" alt="Launcher home in English">
+<img src="docs/images/ui-launcher-controls-en.png" width="48%" alt="Launcher controls and turbo in English">
 <img src="docs/images/ui-launcher-home-1024.png" width="48%" alt="Launcher at 1024×768">
 </p>
 

@@ -27,9 +27,10 @@ OVERLAY = (
     "overlay/sync_gamelist.py", "overlay/sync-gamelist.sh", "overlay/add_game.py",
     "prebuilt/quick-menu.so", "prebuilt/arrowcursor.so",
     "theme/epic/flash/theme.xml", "theme/epic/poster.jpg", "theme/epic/controller.png",
+    "theme/ui/icons/gamesboom-mark.svg",
 )
 DESKTOP_FILES = (
-    "core.py", "backends.py", "saves.py", "desktop.pyw", "ui_kit.py", "entries/desktop.sh",
+    "core.py", "backends.py", "saves.py", "desktop.pyw", "ui_kit.py", "motion.py", "i18n.py", "entries/desktop.sh",
     "tests/probe.py", "tests/desktop_smoke.py",
 )
 SOURCE_EXTRA = (
@@ -39,9 +40,10 @@ SOURCE_EXTRA = (
     "overlay/test-pointer.c", "overlay/test-turbo.c", "overlay/test-direction-editor.c",
     "overlay/test-keycap-owners.c", "overlay/test-progress-backups.sh",
     "overlay/arrowcursor.c", "overlay/rotate-boot-logo.sh", "overlay/install-card-extras.sh",
-    "overlay/ui-kit.h", "ui_kit.py", "handheld.py", "screen.py", "tests/test_ui.py",
+    "overlay/ui-kit.h", "overlay/cursor-assets.h", "overlay/motion.h", "overlay/locales.generated.h",
+    "ui_kit.py", "handheld.py", "screen.py", "tests/test_ui.py",
     "overlay/sync_gamelist.py", "overlay/sync-gamelist.sh", "overlay/add_game.py",
-    "tools/validate.py", "tests/test_launcher.py",
+    "tools/validate.py", "tools/gen_locales.py", "tests/test_launcher.py",
     "tests/test_screen.py", "tests/pulse.c", "native/turbo.c", "native/build.sh",
     "ci/check.yml", "entries/ports.sh", "entries/desktop.cmd", ".github/pull_request_template.md",
 )
@@ -103,6 +105,9 @@ def package(target, out):
         files[prefix + "manual.pdf"] = checked("docs/manual/manual.pdf")
         for icon in sorted((ROOT / "theme/ui/icons").glob("*.png")):
             files[prefix + "theme/ui/icons/" + icon.name] = checked("theme/ui/icons/" + icon.name)
+        files[prefix + "theme/ui/icons/gamesboom-mark.svg"] = checked("theme/ui/icons/gamesboom-mark.svg")
+        for loc in sorted((ROOT / "locales").glob("*.json")):
+            files[prefix + "locales/" + loc.name] = checked("locales/" + loc.name)
         if target == "linux":
             files[prefix + "Launch.sh"] = checked("entries/desktop.sh")
         elif target == "macos":
@@ -121,6 +126,9 @@ def package(target, out):
             files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
         for icon in sorted((ROOT / "theme/ui/icons").glob("*.png")):
             files["gamesboom_flash/theme/ui/icons/" + icon.name] = checked("theme/ui/icons/" + icon.name)
+        files["gamesboom_flash/theme/ui/icons/gamesboom-mark.svg"] = checked("theme/ui/icons/gamesboom-mark.svg")
+        for loc in sorted((ROOT / "locales").glob("*.json")):
+            files["gamesboom_flash/locales/" + loc.name] = checked("locales/" + loc.name)
         return archive(files, target, out)
     raise ValueError("Unknown package target: " + target)
 

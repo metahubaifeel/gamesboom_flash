@@ -20,8 +20,6 @@ static const Uint8 slots[]={SDL_CONTROLLER_BUTTON_RIGHTSHOULDER,SDL_CONTROLLER_B
 #endif
 enum {NKEY=sizeof(slots)/sizeof(slots[0]),NHOME=4};
 static const char *keys[NKEY]={"south","east","west","north","left_trigger","r1_vk","l2_vk","r2_vk","l3_vk","r3_vk" SYSTEM_ROWS("select_tap","start_tap") DIR_ROWS("pad_up_vk","pad_down_vk","pad_left_vk","pad_right_vk","stick_up_vk","stick_down_vk","stick_left_vk","stick_right_vk") RIGHT_ROWS("right_stick_up_vk","right_stick_down_vk","right_stick_left_vk","right_stick_right_vk")};
-static const char *names[NKEY]={"A","B","X","Y","L1","R1","L2","R2","L3","R3" SYSTEM_ROWS("Select","Start") DIR_ROWS("十字键 ↑","十字键 ↓","十字键 ←","十字键 →","左摇杆 ↑","左摇杆 ↓","左摇杆 ←","左摇杆 →") RIGHT_ROWS("右摇杆 ↑","右摇杆 ↓","右摇杆 ←","右摇杆 →")};
-static const char *names_en[NKEY]={"A","B","X","Y","L1","R1","L2","R2","L3","R3" SYSTEM_ROWS("Select","Start") DIR_ROWS("D-pad Up","D-pad Down","D-pad Left","D-pad Right","L-Stick Up","L-Stick Down","L-Stick Left","L-Stick Right") RIGHT_ROWS("R-Stick Up","R-Stick Down","R-Stick Left","R-Stick Right")};
 static const int standard_free[NKEY]={'J','K','U','I','O','L',0,0,0,0 SYSTEM_ROWS(NATIVE_SYSTEM,NATIVE_SYSTEM)};
 static int idx[NKEY]; /* actual Flash VKs, NOT a permutation */
 static const int pool[]={0,9,16,17,32,37,38,39,40,'B','C','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','T','U','V','X','Y','Z','0','1','2','3','4','5','6','7','8','9'};
@@ -80,10 +78,7 @@ static unsigned read_turbo(void){
  fclose(f);return mask|((mask&latch)<<SELECT_ROW);
 }
 #endif
-/* Direction rows represent one physical direction, not a 3-key macro.
- * Older saves could accumulate arrow+W/A/S/D: keep the last chosen key so a
- * remap replaces the old direction and takes effect immediately. */
-static int direction_action(int v){while(v>255)v>>=8;return v&255;}
+/* Keep packed direction bindings intact: the editor distinguishes replace from append. */
 static bool free_profile(void){
  static bool ready=false;if(ready)return true;
  const char *path=getenv("RUFFLE_PROFILE"); FILE *f=path?fopen(path,"r"):NULL;if(!f)return false;
@@ -98,7 +93,6 @@ static bool free_profile(void){
       if((i==SELECT_ROW || i==START_ROW) && val==NATIVE_SYSTEM)ok=true;
 #endif
       if(ok && !(mask&(1<<i))){
-        if(i>=PAD_ROW && val>255)val=direction_action(val);
         t[i]=val;mask|=1<<i;
       }else {fclose(f);return false;}
     }

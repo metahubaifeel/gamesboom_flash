@@ -2,7 +2,7 @@
 # Edit from the in-game FN menu; keys are saved per game.
 # Three actions per physical control may be combined with '+'.
 pointer_source=right_stick
-south=74+mouse_left
+south=74
 east=75
 west=85
 north=73

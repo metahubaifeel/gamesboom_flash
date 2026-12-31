@@ -31,6 +31,124 @@ class UITests(unittest.TestCase):
         self.assertTrue((ROOT/'overlay/ui-kit.h').is_file())
         self.assertTrue((ROOT/'theme/ui/icons/keyboard.png').is_file())
 
+    def test_spacing_and_line_height_tokens(self):
+        self.assertEqual((K.S4,K.S8,K.S12,K.S16,K.S24,K.S32),(4,8,12,16,24,32))
+        self.assertTrue(1.4 <= K.LINE_BODY <= 1.6)
+        theme=(ROOT/'overlay/menu-theme.h').read_text()
+        for token in ('UI_SPACE_4','UI_SPACE_8','UI_SPACE_12','UI_SPACE_16','UI_SPACE_24','UI_SPACE_32'):
+            self.assertIn(token,theme)
+        self.assertIn('static int th(TTF_Font *f)',theme)
+        self.assertNotIn('tw(f,"Ag")',(ROOT/'overlay/ui-kit.h').read_text())
+
+    def test_cursor_assets_have_1x_2x_and_exact_hotspot(self):
+        import re
+        text=(ROOT/'overlay/cursor-assets.h').read_text()
+        def rows(name):
+            block=re.search(r'const char \*const '+name+r'\[\] = \{(.*?)\};',text,re.S).group(1)
+            return re.findall(r'"([.#X]+)"',block)
+        one=rows('CURSOR_1X'); two=rows('CURSOR_2X')
+        self.assertEqual((len(one),len(one[0])),(18,12))
+        self.assertEqual((len(two),len(two[0])),(36,24))
+        # Row 0 col 0 is the outer outline; white tip is cell (1,1) at 1x / (2,2) at 2x.
+        self.assertEqual(one[0][0],'#')
+        self.assertEqual(one[1][1],'X')
+        self.assertEqual(two[0][0],'#')
+        self.assertEqual(two[2][2],'X')
+        src=(ROOT/'overlay/arrowcursor.c').read_text()
+        self.assertIn('cursor_scale_for',src)
+        self.assertIn('CURSOR_HOTSPOT * s',src)
+        self.assertIn('lroundf(cur_x * sx)',src)
+
+    def test_handwritten_svg_icon_spec(self):
+        import xml.etree.ElementTree as ET
+        p=ROOT/'theme/ui/icons/gamesboom-mark.svg'
+        raw=p.read_text()
+        self.assertEqual(len(raw.strip().splitlines()),1)
+        self.assertNotIn('<image',raw)
+        self.assertNotIn('base64',raw)
+        self.assertNotIn('data:',raw)
+        root=ET.fromstring(raw)
+        self.assertEqual(root.attrib.get('viewBox'),'0 0 24 24')
+        self.assertEqual(root.attrib.get('stroke'),'currentColor')
+        self.assertEqual(root.attrib.get('stroke-linecap'),'round')
+        self.assertEqual(root.attrib.get('stroke-linejoin'),'round')
+        sw=float(root.attrib.get('stroke-width'))
+        self.assertTrue(1.5 <= sw <= 2.0)
+        self.assertEqual(root.attrib.get('fill'),'none')
+        tags={el.tag.split('}')[-1] for el in root}
+        self.assertTrue(tags <= {'rect','path'}, tags)
+
+    def test_motion_tokens_curves_and_reduced_motion(self):
+        import importlib, inspect, os
+        import motion as M
+        self.assertEqual((M.DURATION_FAST,M.DURATION_NORMAL,M.DURATION_SLOW),(0.15,0.25,0.40))
+        self.assertEqual(M.STAGGER,0.03)
+        for fn in (M.ease_standard,M.ease_emphasized,M.ease_out_quint,M.ease_out_expo):
+            self.assertEqual(fn(0.0),0.0,fn.__name__)
+            self.assertEqual(fn(1.0),1.0,fn.__name__)
+            self.assertLessEqual(fn(0.25),fn(0.5),fn.__name__)
+            self.assertLessEqual(fn(0.5),fn(0.75),fn.__name__)
+        self.assertGreater(M.ease_out_quint(0.25),0.5)
+        self.assertAlmostEqual(M.spring(0.0),0.0,places=3)
+        self.assertAlmostEqual(M.spring(1.0),1.0,places=3)
+        # Reduced motion disables transitions without changing layout code.
+        old=os.environ.get('GAMESBOOM_REDUCED_MOTION')
+        try:
+            os.environ['GAMESBOOM_REDUCED_MOTION']='1'
+            self.assertTrue(M.reduced_motion())
+            self.assertFalse(M.Motion().enabled)
+            os.environ.pop('GAMESBOOM_REDUCED_MOTION',None)
+            self.assertFalse(M.reduced_motion())
+            self.assertTrue(M.Motion().enabled)
+        finally:
+            if old is None: os.environ.pop('GAMESBOOM_REDUCED_MOTION',None)
+            else: os.environ['GAMESBOOM_REDUCED_MOTION']=old
+        # Overlay C tokens and compositor-only page transition hooks exist.
+        mt=(ROOT/'overlay/motion.h').read_text()
+        for token in ('MOTION_FAST_MS 150','MOTION_NORMAL_MS 250','MOTION_SLOW_MS 400',
+                      'MOTION_STAGGER_MS 30','motion_reduced','motion_cubic_bezier','motion_spring'):
+            self.assertIn(token,mt)
+        qm=(ROOT/'overlay/quick-menu.c').read_text()
+        for hook in ('"motion.h"','ui_blit_frame','ui_offscreen','motion_ease_emphasized','ui_frame_cleanup'):
+            self.assertIn(hook,qm)
+        # Component API exposes interactive states.
+        self.assertIn('pressed',inspect.signature(K.focus_panel).parameters)
+        self.assertIn('disabled',inspect.signature(K.focus_panel).parameters)
+        self.assertIn('loading',inspect.signature(K.focus_panel).parameters)
+        for state in ('focused','disabled','pressed','loading','hover'):
+            self.assertIn(state,inspect.signature(K.button).parameters)
+
+    def test_locales_cover_both_languages_and_fallback(self):
+        import json, re, tempfile
+        import i18n
+        zh=json.loads((ROOT/'locales/zh-CN.json').read_text(encoding='utf8'))
+        en=json.loads((ROOT/'locales/en-US.json').read_text(encoding='utf8'))
+        self.assertGreater(len(zh),300)
+        self.assertEqual(set(zh),set(en))
+        for key in zh:
+            self.assertRegex(key,r'^[a-z][a-z0-9_]*\.[a-z0-9_]+$')
+            self.assertTrue(zh[key] and en[key],key)
+        self.assertEqual(i18n.translate('zh-CN','home.game_library'),'游戏库')
+        self.assertNotEqual(i18n.translate('en-US','home.game_library'),'游戏库')
+        # Unknown language falls back to en-US; missing key returns the key.
+        self.assertEqual(i18n.translate('fr-FR','home.game_library'),i18n.translate('en-US','home.game_library'))
+        self.assertEqual(i18n.translate('en-US','missing.key'),'missing.key')
+        # Persistence equivalent of localStorage.
+        with tempfile.TemporaryDirectory() as tmp:
+            pref=Path(tmp)/'ui-language.json'
+            i18n.write_preference(pref,'en')
+            self.assertEqual(i18n.read_preference(pref,'zh-CN'),'en-US')
+        # Runtime Python UI files must not have hard-coded two-argument t() pairs.
+        for name in ('handheld.py','desktop.pyw'):
+            src=(ROOT/name).read_text(encoding='utf8')
+            self.assertNotRegex(src,r"\.t\([^\n]*['\"][^'\"]*[\u4e00-\u9fff][^'\"]*['\"]\s*,\s*['\"]")
+        # Generated overlay header matches locale JSON and contains overlay keys.
+        gen=subprocess.run([sys.executable,str(ROOT/'tools/gen_locales.py')],check=True)
+        header=(ROOT/'overlay/locales.generated.h').read_text(encoding='utf8')
+        for key in ('overlay.controls','overlay.home_mouse_pointer','overlay.mouse_pointer'):
+            self.assertIn('"'+key+'"',header)
+        self.assertNotIn('TR("', (ROOT/'overlay/quick-menu.c').read_text(encoding='utf8'))
+
     def test_launcher_ui_renders_all_pages_zh_en_640_and_1024(self):
         env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy')
         with tempfile.TemporaryDirectory() as tmp:
