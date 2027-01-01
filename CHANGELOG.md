@@ -3,6 +3,21 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.4] - 2027-01-01
+
+### Fixed
+
+- Multi-SWF folder entry detection: `sync_gamelist.py` now honors
+  `xcmFlashConfig.json` / `game.json` / `launch.json` (`core`/`main`/`entry`),
+  then conventional names, then `开始玩` / `开始游戏` hints, before falling
+  back to top-level SWFs. Prevents resource SWFs such as
+  `A4399dv_base_main.swf` or `4399.swf` from becoming the displayed game.
+- Added `docs/multi-swf.md` documenting multi-SWF folder layout, entry
+  selection, session asset linking and ROCKNIX post-change refresh.
+- Verified on ROCKNIX card 192.168.100.142 with 造梦西游, 冒险王·神兵传奇 and
+  死神vs火影vs造梦西游 folders; gamelist entries now point to the real entry
+  SWFs.
+
 ## [0.4.0-alpha.3] - 2027-01-01
 
 ### Fixed

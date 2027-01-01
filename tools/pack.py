@@ -17,7 +17,7 @@ DESKTOP_TARGETS = ("linux", "windows", "macos")
 DOCS = (
     "README.md", "README.en.md", "LICENSE", "THIRD_PARTY.md", "VERSION",
     "VERSIONING.md", "CONTRIBUTING.md", "docs/acceptance.md", "docs/adapter.md", "docs/performance.md",
-    "compat/results.json", "docs/ui.md", "docs/arkos4clone-player.md", "docs/rocknix-card.md",
+    "compat/results.json", "docs/ui.md", "docs/arkos4clone-player.md", "docs/rocknix-card.md", "docs/multi-swf.md",
 )
 OVERLAY = (
     "overlay/launch.py", "overlay/compile-face-profile.py", "overlay/flash-saves.py",

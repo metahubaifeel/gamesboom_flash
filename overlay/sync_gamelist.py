@@ -5,6 +5,7 @@ Preserves existing <game> metadata (playcount, name, images) for files that
 still exist. Multi-file Flash folders expose only their main SWF so helper
 resource SWFs do not clutter the menu. Python 3.7 compatible.
 """
+import json
 import os
 from pathlib import Path
 import sys
@@ -58,15 +59,47 @@ def name_of(el, fallback):
     return n or fallback
 
 def flash_main(folder):
+    """Choose one entry SWF for a multi-file folder.
+
+    Prefer an explicit xcmFlashConfig.json/game.json core/main entry, then
+    conventional names, then '开始玩/开始游戏/play' hints, then a top-level
+    SWF. This keeps helper/resource SWFs out of the ES list.
+    """
+    for cfg_name in ("xcmFlashConfig.json", "game.json", "launch.json"):
+        cfg = folder / cfg_name
+        if not cfg.is_file():
+            continue
+        try:
+            data = json.loads(cfg.read_text(encoding="utf8", errors="replace"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        for key in ("core", "main", "entry", "swf"):
+            rel = data.get(key)
+            if not isinstance(rel, str) or not rel:
+                continue
+            candidate = (folder / rel).resolve()
+            try:
+                candidate.relative_to(folder.resolve())
+            except ValueError:
+                continue
+            if candidate.is_file() and candidate.suffix.lower() == ".swf":
+                return candidate
     swfs = sorted((q for q in folder.rglob("*") if q.is_file() and q.suffix.lower() == ".swf"
                    and not q.name.startswith(".")), key=lambda q: str(q).lower())
     if not swfs:
         return None
-    for wanted in ("main.swf", "root.swf", "index.swf", "start.swf"):
+    for wanted in ("main.swf", "root.swf", "index.swf", "start.swf", "launch.swf"):
         for q in swfs:
             if q.name.lower() == wanted:
                 return q
     top = [q for q in swfs if q.parent == folder]
+    for hints in (("开始玩", "开始游戏"), ("start", "play", "index", "launch")):
+        for q in top:
+            stem = q.stem.lower()
+            if any(hint in stem for hint in hints):
+                return q
     return top[0] if top else swfs[0]
 
 def sync_flash():

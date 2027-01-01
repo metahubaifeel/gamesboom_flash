@@ -385,7 +385,7 @@ def launch(args):
         extra = os.environ.get("GAMESBOOM_EXTRA_CONTROLLER_CONFIG") or os.environ.get("JJF_EXTRA_CONTROLLER_CONFIG")
         if extra:
             env["SDL_GAMECONTROLLERCONFIG"] = controller + "\n" + extra
-        log.write("player=%s arrowcursor=%s\n" % (player.name, "yes" if arrowcursor else "no"))
+        log.write("player=%s arrowcursor=%s multi=%s\n" % (player.name, "yes" if arrowcursor else "no", "yes" if multi else "no"))
         log.flush()
         proc = subprocess.Popen([str(player)], cwd=str(session), env=env,
                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)

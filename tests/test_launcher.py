@@ -87,6 +87,25 @@ class Fixture(unittest.TestCase):
         self.assertEqual(r2.returncode, 0, r2.stderr)
         self.assertIn("pad_up_vk=38\n", profile.read_text())
 
+    def test_sync_gamelist_selects_multi_swf_entry(self):
+        flash = self.roms / "flash"
+        (flash / "造梦西游").mkdir()
+        (flash / "造梦西游" / "aaa_helper.swf").write_bytes(probe())
+        (flash / "造梦西游" / "0_L4399Main_gamefile-offine-mod.swf").write_bytes(probe())
+        (flash / "造梦西游" / "xcmFlashConfig.json").write_text('{"core":"0_L4399Main_gamefile-offine-mod.swf"}\n')
+        (flash / "死神vs火影vs造梦西游").mkdir()
+        (flash / "死神vs火影vs造梦西游" / "4399.swf").write_bytes(probe())
+        (flash / "死神vs火影vs造梦西游" / "A4399dv_base_main.swf").write_bytes(probe())
+        (flash / "死神vs火影vs造梦西游" / "用Animate打开我开始玩.swf").write_bytes(probe())
+        subprocess.run([sys.executable, str(ROOT / "overlay/sync_gamelist.py"), str(self.roms)], check=True)
+        import xml.etree.ElementTree as ET
+        root = ET.parse(flash / "gamelist.xml").getroot()
+        paths = {g.findtext("path") for g in root.findall("game")}
+        self.assertIn("./造梦西游/0_L4399Main_gamefile-offine-mod.swf", paths)
+        self.assertIn("./死神vs火影vs造梦西游/用Animate打开我开始玩.swf", paths)
+        self.assertNotIn("./造梦西游/aaa_helper.swf", paths)
+        self.assertNotIn("./死神vs火影vs造梦西游/4399.swf", paths)
+
     def test_launch_creates_isolated_state_and_applies_pending_restore(self):
         r = self.run_launch(self.movie)
         self.assertEqual(r.returncode, 0, r.stderr)
