@@ -1016,6 +1016,8 @@ static bool paint_pointer(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,co
     }
     ok=ok&&ui_text_fit(r,small,20,366,600,UI_TEXT2,I18N("overlay.move_chosen_source_click_l2_left_r2_righ"));
     ok=ok&&ui_text_fit(r,small,20,386,600,UI_MUTED,I18N("overlay.a_b_x_y_remain_keyboard_keys_not_mouse_c"));
+    char psp[96];snprintf(psp,sizeof(psp),ui_en?"Pointer speed %d%% (D-pad left/right or L1/R1)":"指针速度 %d%%（十字左右 或 L1/R1）",(int)(pointer_speed*100.0f+0.5f));
+    ok=ok&&ui_text_fit(r,small,20,406,600,UI_ACCENT2,psp);
     ok=ok&&paint_status_line(r,small,status);
     const char *keys[]={"A","B","FN"};const char *labs[]={I18N("overlay.select_2"),I18N("overlay.back"),I18N("overlay.close")};
     paint_footer(r,small,keys,labs,3);
@@ -1501,7 +1503,9 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
             int rows=page==HOME?HOME_ROWS:page==POINTER_SOURCE?4:page==RESTORE_PICK?(snap_n>0?snap_n:1):(page==RESTORE_CONFIRM||page==EXIT_CONFIRM)?2:NKEY;
 #ifdef NGP_FREE_KEYS
 #ifdef NGP_SESSION_MOUSE
-            if(page==POINTER_SOURCE && (b==slots[0] || b==slots[1])){
+            if(page==POINTER_SOURCE && (b==slots[4] || b==slots[5])){
+                pointer_speed=clampf(pointer_speed+(b==slots[5]?0.10f:-0.10f),0.50f,3.00f);
+            }else if(page==POINTER_SOURCE && (b==slots[0] || b==slots[1])){
                 if(b==slots[0])draft_src=row;
                 page=HOME;row=dirty_layout(draft)?HOME_SAVE:HOME_BIND;
             }else
@@ -1527,6 +1531,8 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
 #endif
             if(b==SDL_CONTROLLER_BUTTON_DPAD_UP)row=(row+rows-1)%rows;
             else if(b==SDL_CONTROLLER_BUTTON_DPAD_DOWN)row=(row+1)%rows;
+            else if(page==POINTER_SOURCE && b==SDL_CONTROLLER_BUTTON_DPAD_LEFT)pointer_speed=clampf(pointer_speed-0.10f,0.50f,3.00f);
+            else if(page==POINTER_SOURCE && b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)pointer_speed=clampf(pointer_speed+0.10f,0.50f,3.00f);
 #ifdef NGP_SESSION_MOUSE
             else if(page==HOME && row==HOME_BRIGHT && brightness>=0 &&
                     (b==SDL_CONTROLLER_BUTTON_DPAD_LEFT || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)){

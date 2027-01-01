@@ -3,6 +3,15 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.14] - 2027-01-01
+
+### Changed
+
+- Moved pointer-speed control into **FN → 鼠标指针 / 指针来源** page: the four
+  source cards now show `指针速度 N%（十字左右 或 L1/R1）`; D-pad left/right or
+  L1/R1 adjusts 50%..300% and saving the profile persists `#pointer_speed=NN`.
+  Stick test page keeps its deadzone/curve/live click target.
+
 ## [0.4.0-alpha.13] - 2027-01-01
 
 ### Performance
