@@ -10,7 +10,7 @@
 **在 R36S 掌机和 Windows / macOS / Linux 电脑上运行本地 Flash（SWF）游戏的统一启动器。**  
 不刷机，不改系统全局输入，不捆绑游戏；一个项目同时提供掌机顶层 Flash 入口、游戏内 FN 菜单和桌面启动器。
 
-[下载 0.4.0-alpha.4](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.4) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.4/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
+[下载 0.4.0-alpha.5](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.5) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.5/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
 
 ## 项目定位
 
@@ -20,7 +20,7 @@
 
 ## 当前状态与真实证据
 
-当前版本：**0.4.0-alpha.4**（预发布，多文件 Flash 入口识别与 ROCKNIX 卡修复）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
+当前版本：**0.4.0-alpha.5**（预发布，ROCKNIX FN 映射与低内存 swap 修复）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
 
 | 项目 | 当前状态 | 证据 |
 |---|---|---|

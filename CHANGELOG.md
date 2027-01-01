@@ -3,6 +3,18 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.5] - 2027-01-01
+
+### Fixed
+
+- ROCKNIX FN/Guide mapping: the stock `r36s_Gamepad` SDL DB entry omitted
+  `guide:b10` (BTN_MODE), so quick-menu never received SDL_CONTROLLER_BUTTON_GUIDE.
+  `launch.py` now injects a ROCKNIX mapping with `guide:b10` while preserving the
+  ArkOS mapping.
+- `install-rocknix.sh` now creates a persistent 2GB swapfile/systemd service on
+  ROCKNIX (1GB RAM); stock ROCKNIX had no swap/zram and was OOM-killing Ruffle
+  during large SWF loads. Adds `docs/rocknix-card.md` memory/FN notes.
+
 ## [0.4.0-alpha.4] - 2027-01-01
 
 ### Fixed

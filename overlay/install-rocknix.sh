@@ -38,6 +38,33 @@ if [ -z "${JJF_ES_CFG:-}" ] && [ ! -e "$CFG" ]; then
     CFG=/etc/emulationstation/es_systems.cfg
   fi
 fi
+# 1GB RK3326 ROCKNIX units need swap for Ruffle; the stock image has none.
+if [ "$(id -u)" = 0 ] && [ -d "$STORAGE/.config" ]; then
+  SWAPFILE="$STORAGE/swapfile"
+  if [ ! -f "$SWAPFILE" ]; then
+    fallocate -l "${ROCKNIX_SWAP_MB:-2048}M" "$SWAPFILE" 2>/dev/null || dd if=/dev/zero of="$SWAPFILE" bs=1M count="${ROCKNIX_SWAP_MB:-2048}" status=none
+    chmod 600 "$SWAPFILE"
+    mkswap "$SWAPFILE" >/dev/null 2>&1 || true
+  fi
+  mkdir -p "$STORAGE/.config/system.d/multi-user.target.wants"
+  cat > "$STORAGE/.config/system.d/gamesboom-swap.service" <<'UNIT'
+[Unit]
+Description=Gamesboom 2GB swapfile for 1GB handheld
+After=local-fs.target
+Before=essway.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "test -f /storage/swapfile || fallocate -l 2G /storage/swapfile; chmod 600 /storage/swapfile; mkswap /storage/swapfile >/dev/null; swapon -p 10 /storage/swapfile; echo 80 > /proc/sys/vm/swappiness"
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+UNIT
+  ln -sf "$STORAGE/.config/system.d/gamesboom-swap.service" "$STORAGE/.config/system.d/multi-user.target.wants/gamesboom-swap.service"
+  if [ "$STORAGE" = "/storage" ]; then
+    systemctl daemon-reload 2>/dev/null || true
+    systemctl start gamesboom-swap.service 2>/dev/null || true
+  fi
+fi
 if [ ! -e "$CFG" ]; then
   echo "Installed files to $ROOT/gamesboom_flash. ES systems config not found; add the flash system manually." >&2
   exit 1

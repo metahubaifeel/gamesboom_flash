@@ -48,3 +48,14 @@ grep -n '<name>flash</name>' /storage/.config/emulationstation/es_systems.cfg
   `System "flash" path does not exist` 并成功加载 `Gamesboom Flash` 分类。
 - ROCKNIX 的 Sway/Wayland 下游戏启动、音量、FN 菜单、补丁播放器兼容性仍需
   在真机游戏中继续验证；`compat/results.json` 的 ROCKNIX 项仍保持 candidate。
+
+## ROCKNIX 内存与 FN 按键补充（2027-01-01）
+
+- 1GB RK3326 的 ROCKNIX 默认没有启用 swap/zram；Sway + ES 本身约占 300MB，Ruffle
+  加载大 SWF 时会被全局 OOM killer 杀掉。`install-rocknix.sh` 现在以 root 运行时
+  会自动创建 `/storage/swapfile`（默认 2GB）和
+  `/storage/.config/system.d/gamesboom-swap.service`，设置 swappiness=80。
+- ROCKNIX 的 `r36s_Gamepad` 在系统自带的 `SDL-GameControllerDB` 里缺少
+  `guide:b10`，导致 FN/BTN_MODE 不会成为 SDL_GUIDE，quick-menu 无法唤出。启动器
+  现在在 `SDL_GAMECONTROLLERCONFIG` 中注入带 `guide:b10` 的 ROCKNIX 映射；
+  ArkOS 的 `GO-Super Gamepad` 映射保持不变。
