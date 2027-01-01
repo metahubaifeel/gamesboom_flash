@@ -90,3 +90,14 @@
 - 掌机覆盖层的语言会写入当前游戏的 profile 注释（`#ui_lang=`），不会修改全局系统语言。
 - 覆盖层文字纹理使用 192 项 LRU 缓存；摇杆测试页 50ms 刷新（20fps），避免 RK3326 每帧重复渲染几十段文字导致卡顿。
 - 桌面启动器使用 Tk Canvas 自绘，不依赖 Pillow、pygame 或第三方主题包；图标加载失败时保留文字布局。
+
+
+## Galaxy visual refresh (0.4.0-alpha.20)
+
+- Palette follows Uiverse Galaxy language: deep-space near-black backgrounds
+  with violet/pink/cyan radial glows, dark glass cards, violet primary accent,
+  soft lavender text, pill-shaped footer hints and rounded icon tiles.
+- Background is cached as a tiny 96x72 texture and stretched; no per-frame
+  gradient cost.
+- All coordinates/discs scale with `ui_density`, verified at 640x480 (R36S)
+  and 1024x768 (NGP45HT).

@@ -3,6 +3,18 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.20] - 2027-01-01
+
+### Changed
+
+- Galaxy-inspired UI/UX refresh (based on Uiverse Galaxy visual language):
+  cosmic deep-space background with violet/pink/cyan glow, glassy dark cards,
+  violet accent palette, rounded pill footer hints, refreshed brand mark and
+  home icon tiles. Re-rendered 640x480 and 1024x768 screenshots; fixed
+  `ui_disc` scaling on 1024x768 (NGP45HT).
+- Deployed new `quick-menu.so` (`3bb2aa0e...`, GLIBC <= 2.27) to ArkOS
+  192.168.100.131 and all five NGP45HT runtime directories; NGP45HT ES active.
+
 ## [0.4.0-alpha.19] - 2027-01-01
 
 ### Fixed

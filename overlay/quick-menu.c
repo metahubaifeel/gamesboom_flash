@@ -696,10 +696,12 @@ static void ui_round_rect(SDL_Renderer *r,int x,int y,int w,int h,int rad,SDL_Co
     }
 }
 static void ui_disc(SDL_Renderer *r,int cx,int cy,int rad,SDL_Color col){
+    int Cx=ui_px(cx), Cy=ui_px(cy), R=ui_px(rad);
+    if(R<0)return;
     SDL_SetRenderDrawColor(r,col.r,col.g,col.b,255);
-    for(int dy=-rad;dy<=rad;dy++){
-        int dx=(int)sqrtf((float)(rad*rad-dy*dy));
-        SDL_RenderDrawLine(r,cx-dx,cy+dy,cx+dx,cy+dy);
+    for(int dy=-R;dy<=R;dy++){
+        int dx=(int)sqrtf((float)(R*R-dy*dy));
+        SDL_RenderDrawLine(r,Cx-dx,Cy+dy,Cx+dx,Cy+dy);
     }
 }
 #include "ui-kit.h"
@@ -716,6 +718,43 @@ static bool ui_frame_have;
 static void ui_present(SDL_Renderer *r){
     if(!ui_offscreen)SDL_RenderPresent(r);
 }
+static SDL_Texture *cosmic_tex;
+static SDL_Renderer *cosmic_r;
+static void clear_cosmic_texture(void){
+    if(cosmic_tex){SDL_DestroyTexture(cosmic_tex);cosmic_tex=NULL;}
+    cosmic_r=NULL;
+}
+static void cosmic_background(SDL_Renderer *r){
+    if(cosmic_tex && cosmic_r==r){
+        SDL_RenderCopy(r,cosmic_tex,NULL,NULL);
+        return;
+    }
+    if(cosmic_tex){SDL_DestroyTexture(cosmic_tex);cosmic_tex=NULL;cosmic_r=NULL;}
+    enum { CW=96, CH=72 };
+    static Uint32 buf[CW*CH];
+    for(int y=0;y<CH;y++)for(int x=0;x<CW;x++){
+        float fx=(float)x/(CW-1), fy=(float)y/(CH-1);
+        float base_r=8.f+7.f*fx, base_g=7.f+4.f*fy, base_b=22.f+18.f*fy;
+        float g1=expf(-((fx-.10f)*(fx-.10f)+(fy-.08f)*(fy-.08f))/.055f);
+        float g2=expf(-((fx-.93f)*(fx-.93f)+(fy-.92f)*(fy-.92f))/.070f);
+        float g3=expf(-((fx-.76f)*(fx-.76f)+(fy-.10f)*(fy-.10f))/.085f);
+        float R=base_r+139.f*g1*.42f+236.f*g2*.28f+56.f*g3*.20f;
+        float G=base_g+92.f*g1*.42f+72.f*g2*.28f+189.f*g3*.20f;
+        float B=base_b+246.f*g1*.42f+153.f*g2*.28f+248.f*g3*.20f;
+        int ri=(int)(R<0?0:R>255?255:R), gi=(int)(G<0?0:G>255?255:G), bi=(int)(B<0?0:B>255?255:B);
+        buf[y*CW+x]=(255u<<24)|((Uint32)ri<<16)|((Uint32)gi<<8)|(Uint32)bi;
+    }
+    cosmic_tex=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,CW,CH);
+    if(cosmic_tex){
+        SDL_UpdateTexture(cosmic_tex,NULL,buf,CW*sizeof(Uint32));
+        SDL_SetTextureBlendMode(cosmic_tex,SDL_BLENDMODE_NONE);
+        cosmic_r=r;
+        SDL_RenderCopy(r,cosmic_tex,NULL,NULL);
+    }else{
+        SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);
+        SDL_RenderClear(r);
+    }
+}
 static void draw_backdrop(SDL_Renderer *r){
     ui_alpha=255;
     if(thumb_valid){
@@ -728,45 +767,46 @@ static void draw_backdrop(SDL_Renderer *r){
             SDL_Rect dst={0,0,ui_px(640),ui_px(480)};
             SDL_RenderCopy(r,menu_bg,NULL,&dst);
             SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-            ui_alpha=255;ink(r,5,7,11,186);SDL_Rect scrim={0,0,ui_px(640),ui_px(480)};SDL_RenderFillRect(r,&scrim);
+            ui_alpha=255;ink(r,10,7,24,190);SDL_Rect scrim={0,0,ui_px(640),ui_px(480)};SDL_RenderFillRect(r,&scrim);
             SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
             return;
         }
     }
-    SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);
-    SDL_RenderClear(r);
+    cosmic_background(r);
 }
 
-static bool ui_hint(SDL_Renderer *r,TTF_Font *f,int x,int y,const char *key,const char *lab,int *out_x){
-    bool ok=true;
-    if(key&&*key){ok=ok&&text(r,f,x,y,UI_ACCENT,key);x+=tw(f,key)+5;}
-    if(lab&&*lab){ok=ok&&text(r,f,x,y,UI_TEXT2,lab);x+=tw(f,lab);}
-    if(out_x)*out_x=x+14;
-    return ok;
-}
 static void paint_footer(SDL_Renderer *r,TTF_Font *small,const char *const keys[],const char *const labs[],int n){
-    ui_round_rect(r,0,434,640,1,0,UI_STROKE);
-    int x=20;
+    ui_round_rect(r,18,432,604,1,0,UI_STROKE);
+    int x=18,y=437;
     for(int i=0;i<n;i++){
-        int nx=20;
-        ui_hint(r,small,x,443,keys[i],labs[i],&nx);
-        if(nx>630)break;
-        x=nx;
+        const char *k=keys[i]?keys[i]:"", *l=labs[i]?labs[i]:"";
+        int kw=*k?tw(small,k)+12:0;
+        int lw=*l?tw(small,l):0;
+        int total=(kw?kw+6:0)+lw;
+        if(x+total>626)break;
+        if(kw){
+            ui_round_rect(r,x,y,kw,20,10,UI_SURFACE2);
+            text(r,small,x+6,ui_center_y(y,20,small),UI_ACCENT,k);
+            x+=kw+6;
+        }
+        if(*l){text(r,small,x,ui_center_y(y,20,small),UI_TEXT2,l);x+=lw;}
+        x+=12;
     }
 }
 static bool paint_topbar(SDL_Renderer *r,TTF_Font *f,TTF_Font *small){
     draw_backdrop(r);
-    ui_round_rect(r,20,14,26,26,8,UI_ACCENT);
-    bool ok=text(r,f,20+(26-tw(f,"G"))/2,12,UI_ACCENT_INK,"G");
-    ok=ok&&text(r,f,54,12,UI_TEXT,"Gamesboom");
-    ok=ok&&text(r,f,54+tw(f,"Gamesboom")+6,12,UI_ACCENT,"Flash");
+    ui_round_rect(r,20,12,30,30,10,UI_ACCENT);
+    ui_round_rect(r,24,16,22,22,7,UI_SELECT);
+    bool ok=text(r,f,20+(30-tw(f,"G"))/2,12,UI_TEXT,"G");
+    ok=ok&&text(r,f,60,12,UI_TEXT,"Gamesboom");
+    ok=ok&&text(r,f,60+tw(f,"Gamesboom")+6,12,UI_ACCENT2,"Flash");
     char game[80];ui_shorten(game_title(),game,sizeof(game),ui_en?18:12);
-    int gw=tw(small,game)+22;
-    if(gw>230)gw=230;
+    int gw=tw(small,game)+24;
+    if(gw>240)gw=240;
     int gx=620-gw;
-    ui_panel(r,gx,13,gw,28,14,UI_SURFACE,UI_STROKE);
-    ok=ok&&ui_text_fit(r,small,gx+11,18,gw-20,UI_TEXT2,game);
-    ui_round_rect(r,0,55,640,1,0,UI_STROKE);
+    ui_panel(r,gx,12,gw,30,15,UI_SURFACE2,UI_STROKE);
+    ok=ok&&ui_text_fit(r,small,gx+12,ui_center_y(12,30,small),gw-20,UI_TEXT2,game);
+    ui_round_rect(r,18,56,604,1,0,UI_STROKE);
     return ok;
 }
 static bool paint_heading(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const char *title,const char *sub){
@@ -829,10 +869,11 @@ static bool paint_home_deck(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,
             ui_focus_panel(r,22,ry,596,27,8,true,false);
             ui_round_rect(r,28,ry+5,4,17,2,UI_ACCENT);
         }else if(i>0&&i-1!=row)ui_round_rect(r,54,ry-1,556,1,0,UI_SURFACE2);
-        SDL_Color ic=sel?UI_ACCENT:UI_MUTED;
+        SDL_Color ic=sel?UI_ACCENT_INK:UI_ACCENT2;
         SDL_Color tx=sel?UI_TEXT:UI_TEXT2;
+        ui_round_rect(r,30,ry+1,24,24,8,sel?UI_ACCENT:UI_SURFACE3);
         SDL_SetRenderDrawColor(r,ic.r,ic.g,ic.b,255);
-        icon(r,home_icon(i),38,ry+5,16);
+        icon(r,home_icon(i),34,ry+5,16);
         char val[48]="";bool hasval=true;
         if(i==HOME_BIND||i==HOME_STICK)hasval=false;
         else if(i==HOME_POINTER){
@@ -848,7 +889,7 @@ static bool paint_home_deck(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,
         else hasval=false;
         int vw=hasval?tw(small,val)+18:0;
         int maxw=588-vw-8;
-        ok=ok&&ui_text_fit(r,f,58,ry+1,maxw,tx,home_nav(i));
+        ok=ok&&ui_text_fit(r,f,64,ry+1,maxw,tx,home_nav(i));
         if(!hasval)ok=ok&&text(r,small,606-tw(small,"›"),ry+7,sel?UI_ACCENT:UI_DIM,"›");
         else if(vw>0){
             char shortv[32];ui_shorten(val,shortv,sizeof(shortv),ui_en?9:5);
@@ -1561,6 +1602,7 @@ done:
     if(font)TTF_CloseFont(font);
     if(ttf)TTF_Quit();
     clear_snapshot_texture(); /* SDL_DestroyRenderer also frees textures: don't keep dangling handles */
+    clear_cosmic_texture();
     ui_frame_cleanup();
     ui_view_set=false;
     if(menu_bg){SDL_DestroyTexture(menu_bg);menu_bg=NULL;}
