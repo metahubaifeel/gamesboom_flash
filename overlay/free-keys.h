@@ -73,6 +73,7 @@ static unsigned read_turbo(void){
    if(jjf_parse_comment(line,"#auto_mask=",16,&v) && v<=TURBO_LOW)latch=(unsigned)v;
    if(jjf_parse_comment(line,"#stick_deadzone=",10,&v) && v>=5 && v<=50){saved_deadzone=stick_deadzone=v/100.0f;}
    if(jjf_parse_comment(line,"#stick_curve=",10,&v) && v>=50 && v<=250){saved_curve=stick_curve=v/100.0f;}
+   if(jjf_parse_comment(line,"#pointer_speed=",15,&v) && v>=50 && v<=300){saved_pointer_speed=pointer_speed=v/100.0f;}
    if(jjf_parse_comment(line,"#ui_lang=",10,&v)){ui_en=saved_ui_en=v!=0;}
  }
  fclose(f);return mask|((mask&latch)<<SELECT_ROW);

@@ -30,8 +30,8 @@ extern void TTF_CloseFont(TTF_Font *);
 extern int TTF_SizeUTF8(TTF_Font *,const char *,int *,int *);
 extern SDL_Surface *TTF_RenderUTF8_Blended(TTF_Font *,const char *,SDL_Color);
 
-static float stick_deadzone=0.20f, stick_curve=1.0f;
-static float saved_deadzone=0.20f, saved_curve=1.0f;
+static float stick_deadzone=0.20f, stick_curve=1.0f, pointer_speed=1.0f;
+static float saved_deadzone=0.20f, saved_curve=1.0f, saved_pointer_speed=1.0f;
 static unsigned click_count;
 static bool test_pressed[SDL_CONTROLLER_BUTTON_MAX];
 static float test_x=320.0f,test_y=240.0f;
@@ -321,7 +321,7 @@ static bool dirty_layout(const int next[NKEY]){
     if(ui_en!=saved_ui_en)return true;
 #ifdef NGP_SESSION_MOUSE
     if(draft_src!=mouse_src || turbo_draft!=turbo_mask)return true;
-    if(fabsf(stick_deadzone-saved_deadzone)>0.001f || fabsf(stick_curve-saved_curve)>0.001f)return true;
+    if(fabsf(stick_deadzone-saved_deadzone)>0.001f || fabsf(stick_curve-saved_curve)>0.001f || fabsf(pointer_speed-saved_pointer_speed)>0.001f)return true;
 #endif
     return memcmp(next,idx,sizeof(idx))!=0;
 }
@@ -336,6 +336,7 @@ static bool save_layout(const int next[NKEY]){
 #ifdef NGP_SESSION_MOUSE
         if(dprintf(fd,"#stick_deadzone=%d\n",(int)(stick_deadzone*100.0f+0.5f))<0)good=false;
         if(dprintf(fd,"#stick_curve=%d\n",(int)(stick_curve*100.0f+0.5f))<0)good=false;
+        if(dprintf(fd,"#pointer_speed=%d\n",(int)(pointer_speed*100.0f+0.5f))<0)good=false;
         if(dprintf(fd,"pointer_source=%s\n",source_ids[draft_src])<0)good=false;
         if(turbo_draft && dprintf(fd,"#turbo_mask=%x\n",turbo_draft&TURBO_LOW)<0)good=false;
         if((turbo_draft>>SELECT_ROW) && dprintf(fd,"#auto_mask=%x\n",turbo_draft>>SELECT_ROW)<0)good=false;
@@ -355,7 +356,7 @@ static bool save_layout(const int next[NKEY]){
         if(good && rename(tmp,path)==0){ memcpy(idx,next,sizeof(idx));ok=1;saved_ui_en=ui_en;
 #ifdef NGP_SESSION_MOUSE
             turbo_mask=turbo_draft;mouse_src=draft_src;mouse_stop_motion();
-            saved_deadzone=stick_deadzone;saved_curve=stick_curve;
+            saved_deadzone=stick_deadzone;saved_curve=stick_curve;saved_pointer_speed=pointer_speed;
 #endif
          }
     }
@@ -1047,6 +1048,8 @@ static bool paint_stick_test(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const c
     ok=ok&&text(r,small,332,198,UI_MUTED,I18N("overlay.curve"));
     ok=ok&&text(r,small,482-tw(small,cv),198,UI_ACCENT,cv);
     ui_progress(r,332,226,140,6,(cp-50)/2,UI_ACCENT);
+    char sp[64];snprintf(sp,sizeof(sp),ui_en?"Pointer speed %d%% (L1/R1)":"指针速度 %d%% (L1/R1)",(int)(pointer_speed*100.0f+0.5f));
+    ok=ok&&ui_text_fit(r,small,332,244,276,UI_ACCENT2,sp);
     (void)cv;
     int gx=496,gy=148,gw=112,gh=112;
     ui_panel(r,gx,gy,gw,gh,10,UI_SURFACE2,UI_STROKE);
@@ -1338,8 +1341,8 @@ static void test_move_pointer(void){
     if(mag<=stick_deadzone)return;
     float out=powf((mag-stick_deadzone)/(1.0f-stick_deadzone),stick_curve);
     nx=nx*out/mag;ny=ny*out/mag;
-    test_x=clampf(test_x+640.0f*0.00022f*dt*nx,0,639);
-    test_y=clampf(test_y+640.0f*0.00022f*dt*ny,0,479);
+    test_x=clampf(test_x+640.0f*0.00022f*dt*nx*pointer_speed,0,639);
+    test_y=clampf(test_y+640.0f*0.00022f*dt*ny*pointer_speed,0,479);
 }
 static bool guide_held;
 static int modal(SDL_Event *out,SDL_JoystickID joy){
@@ -1437,6 +1440,8 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                         else if(b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)stick_deadzone=clampf(stick_deadzone+0.02f,0.05f,0.50f);
                         else if(b==SDL_CONTROLLER_BUTTON_DPAD_UP)stick_curve=clampf(stick_curve+0.10f,0.50f,2.50f);
                         else if(b==SDL_CONTROLLER_BUTTON_DPAD_DOWN)stick_curve=clampf(stick_curve-0.10f,0.50f,2.50f);
+                        else if(b==slots[4])pointer_speed=clampf(pointer_speed-0.10f,0.50f,3.00f);
+                        else if(b==slots[5])pointer_speed=clampf(pointer_speed+0.10f,0.50f,3.00f);
                         int fi=face(b);
                         if(fi>=0 && fi<SELECT_ROW){
                             int keys=draft[fi];

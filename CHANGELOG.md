@@ -3,6 +3,21 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.12] - 2027-01-01
+
+### Fixed
+
+- Case-insensitive multi-SWF asset aliases in `launch.py`: Windows-authored
+  games request sibling files in UPPERCASE (e.g. `ROLE4_SHOVEL_0.swf`) while
+  Linux ext4 stores lower-case names (`role4_shovel_0.swf`). Session data now
+  gets safe uppercase alias symlinks, fixing missing hero/equipment assets in
+  造梦西游 on ROCKNIX.
+- Pointer speed is now adjustable in FN → 摇杆/指针测试: **L1 / R1** changes
+  pointer speed 50%..300% in 10% steps (shown on page), persisted as
+  `#pointer_speed=NN` in the per-game profile; old profiles default to 100%.
+  `quick-menu.so` rebuilt (GLIBC <= 2.27).
+- `launch.py` remains Python 3.7 compatible and 20 tests pass.
+
 ## [0.4.0-alpha.11] - 2027-01-01
 
 ### Fixed
