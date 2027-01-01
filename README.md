@@ -10,17 +10,17 @@
 **在 R36S 掌机和 Windows / macOS / Linux 电脑上运行本地 Flash（SWF）游戏的统一启动器。**  
 不刷机，不改系统全局输入，不捆绑游戏；一个项目同时提供掌机顶层 Flash 入口、游戏内 FN 菜单和桌面启动器。
 
-[下载 0.4.0-alpha.2](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.2) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.2/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
+[下载 0.4.0-alpha.3](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.3) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.3/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
 
 ## 项目定位
 
 - 掌机：EmulationStation 顶层 **Gamesboom Flash** 分类启动游戏；游戏内 **FN / Guide** 打开控制台风格菜单，管理按键映射、连发、鼠标指针、摇杆死区/曲线、亮度、音量、文件备份与可靠退出。
 - 桌面：纯 Python 标准库启动器（Tk），自动检测 Ruffle Desktop，管理游戏库、每个游戏的按键/连发和文件备份。
-- 不修改系统全局输入映射，不打包 SWF、ROM、存档、BIOS；ArkOS/ArkOS4Clone 包附带带许可证的 `player/ruffle-native-keys` 键盘兼容播放器（见 [播放器说明](docs/arkos4clone-player.md)）。
+- 不修改系统全局输入映射，不打包 SWF、ROM、存档、BIOS；掌机包附带带许可证的 `player/ruffle-native-keys` 键盘兼容播放器（见 [播放器说明](docs/arkos4clone-player.md)）。
 
 ## 当前状态与真实证据
 
-当前版本：**0.4.0-alpha.2**（预发布，修复掌机键盘输入与 BvS 默认按键）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
+当前版本：**0.4.0-alpha.3**（预发布，补齐 ROCKNIX 内置运行时/播放器与内部 ROM 路径修复）。以下按证据等级如实区分，未完成的真机验收不写成已通过。
 
 | 项目 | 当前状态 | 证据 |
 |---|---|---|
@@ -40,7 +40,7 @@
 | **macOS** | `gamesboom_flash-*-macos.zip` | Python 3 + Ruffle Desktop | 解压 → 双击 **`Launch.command`**（首次被拦时右键“打开”） |
 | **Linux** | `gamesboom_flash-*-linux.zip` | `python3-tk`（Ubuntu/Debian：`sudo apt install python3-tk`）+ Ruffle Desktop | 解压 → 运行 **`Launch.sh`** |
 | **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` 或 `-arkos.zip` | 卡里已有 Ruffle Handheld 目录（包内已附 `player/ruffle-native-keys`） | 关机取卡，把包里的 `gamesboom_flash/` 解压到 **EASYROMS 根目录**；普通 ArkOS 卡首次执行一次 `gamesboom_flash/install-arkos.sh`；插卡开机，在顶层 **Gamesboom Flash** 选游戏 |
-| **R36S · ROCKNIX** | `gamesboom_flash-*-rocknix-r36s.zip` | 卡里已有 Ruffle Handheld 原生播放器 | 解压 `gamesboom_flash/` 到 `/storage/roms/`，首次执行一次 `gamesboom_flash/install-rocknix.sh` |
+| **R36S · ROCKNIX** | `gamesboom_flash-*-rocknix-r36s.zip` | 无需预装（包内附 Ruffle Handheld 运行时与补丁播放器） | 按 [ROCKNIX 安装说明](docs/rocknix-card.md)：离线用 `ROCKNIX_STORAGE_ROOT=/media/$USER/STORAGE` 运行 `install-rocknix.sh`，不要只写底层 `/storage/roms` |
 | Android / iOS / 其他掌机 | 暂未提供 | — | 未适配；欢迎按 [适配说明](docs/adapter.md) 贡献 |
 
 桌面版首次使用：安装 Python 3 和 Ruffle Desktop；解压后启动；启动器会自动检测常见 Ruffle 路径，检测不到就在主页点“Ruffle 播放器”手动选择；点“游戏库”选自己的 SWF 文件夹；选中游戏查看详情与按键，开始游戏前会显示启动前检查；关闭 Ruffle 窗口回到启动器。桌面不包含掌机 FN 覆盖菜单。

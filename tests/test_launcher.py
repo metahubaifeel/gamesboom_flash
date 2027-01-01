@@ -148,11 +148,11 @@ class Fixture(unittest.TestCase):
                     self.assertFalse(any(n.startswith("ports/") for n in names), "no Ports entry in top-level Flash package")
                     installer = "install-rocknix.sh" if target == "rocknix-r36s" else "install-arkos.sh"
                     self.assertIn("gamesboom_flash/" + installer, names)
-                    if target in ("arkos", "arkos4clone"):
-                        self.assertIn("gamesboom_flash/player/ruffle-native-keys", names)
-                        self.assertIn("gamesboom_flash/player/LICENSE.Ruffle-Handheld.txt", names)
-                    else:
-                        self.assertNotIn("gamesboom_flash/player/ruffle-native-keys", names)
+                    self.assertIn("gamesboom_flash/player/ruffle-native-keys", names)
+                    self.assertIn("gamesboom_flash/player/LICENSE.Ruffle-Handheld.txt", names)
+                    if target == "rocknix-r36s":
+                        self.assertIn("gamesboom_flash/vendor/rocknix/rufflehandheld/runtime/core/native_v020/ruffle-native.aarch64", names)
+                        self.assertIn("gamesboom_flash/vendor/rocknix/Ruffle Handheld.sh", names)
                 if target == "source":
                     self.assertIn("gamesboom_flash/overlay/quick-menu.c", names)
                     self.assertIn("gamesboom_flash/overlay/arrowcursor.c", names)

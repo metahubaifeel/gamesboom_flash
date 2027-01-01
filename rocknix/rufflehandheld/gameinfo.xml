@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<gameList>
+  <game>
+    <path>./Ruffle Handheld.sh</path>
+    <name>Ruffle Handheld</name>
+    <desc>Adds your Flash SWF games to the handheld's menu.</desc>
+    <genre>Other</genre>
+  </game>
+</gameList>

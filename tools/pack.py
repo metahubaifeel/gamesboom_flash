@@ -17,7 +17,7 @@ DESKTOP_TARGETS = ("linux", "windows", "macos")
 DOCS = (
     "README.md", "README.en.md", "LICENSE", "THIRD_PARTY.md", "VERSION",
     "VERSIONING.md", "CONTRIBUTING.md", "docs/acceptance.md", "docs/adapter.md", "docs/performance.md",
-    "compat/results.json", "docs/ui.md", "docs/arkos4clone-player.md",
+    "compat/results.json", "docs/ui.md", "docs/arkos4clone-player.md", "docs/rocknix-card.md",
 )
 OVERLAY = (
     "overlay/launch.py", "overlay/compile-face-profile.py", "overlay/flash-saves.py",
@@ -91,9 +91,18 @@ def package(target, out):
         for name in OVERLAY:
             dest = name if name.startswith(PRESERVE_PREFIXES) else Path(name).name
             files["gamesboom_flash/" + dest] = checked(name)
-        if target in ("arkos", "arkos4clone"):
-            for name in ARKOS_PLAYER_FILES:
-                files["gamesboom_flash/" + name] = checked(name)
+        for name in ARKOS_PLAYER_FILES:
+            files["gamesboom_flash/" + name] = checked(name)
+        if target == "rocknix-r36s":
+            vendor = ROOT / "rocknix"
+            for path in sorted(vendor.rglob("*")):
+                if path.is_file():
+                    rel = path.relative_to(vendor).as_posix()
+                    if rel == "Ruffle Handheld.sh":
+                        dest = "vendor/rocknix/Ruffle Handheld.sh"
+                    else:
+                        dest = "vendor/rocknix/" + rel
+                    files["gamesboom_flash/" + dest] = path.read_bytes()
         for doc in DOCS:
             files["gamesboom_flash/" + Path(doc).name] = checked(doc)
         files["gamesboom_flash/" + OVERLAY_TARGETS[target]] = checked("overlay/" + OVERLAY_TARGETS[target])

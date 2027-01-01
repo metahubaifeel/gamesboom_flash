@@ -1,0 +1,33 @@
+{
+    "version": 4,
+    "name": "rufflehandheld.zip",
+    "items": [
+        "Ruffle Handheld.sh",
+        "rufflehandheld/"
+    ],
+    "items_opt": [],
+    "attr": {
+        "title": "Ruffle Handheld",
+        "desc": "Play your Flash SWF games on ARM64 Linux handhelds with controller support.",
+        "desc_md": null,
+        "inst": "Run Ruffle Handheld once from Ports, add your SWF games to the flash folder on your ROM card, and run Ruffle Handheld again to add them to the menu.",
+        "inst_md": null,
+        "genres": [
+            "other"
+        ],
+        "porter": [
+            "Ruffle Handheld contributors"
+        ],
+        "image": {},
+        "rtr": false,
+        "exp": true,
+        "runtime": [],
+        "store": [],
+        "availability": "full",
+        "reqs": [],
+        "arch": [
+            "aarch64"
+        ],
+        "min_glibc": ""
+    }
+}

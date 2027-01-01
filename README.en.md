@@ -10,17 +10,17 @@
 **One launcher for local Flash (SWF) games on R36S handhelds and Windows / macOS / Linux desktops.**  
 No flashing, no global input remapping, no bundled games; one project provides the top-level handheld Flash entry, the in-game FN menu and the desktop launcher.
 
-[Download 0.4.0-alpha.2](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.2) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.2/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
+[Download 0.4.0-alpha.3](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.3) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.3/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
 
 ## Project scope
 
 - Handheld: launches from the top-level EmulationStation **Gamesboom Flash** system; **FN / Guide** opens a console-style in-game menu for controls, turbo, mouse pointer, stick deadzone/curve, brightness, volume, file backups and reliable exit.
 - Desktop: pure standard-library Tk launcher; auto-detects Ruffle Desktop, manages the game library, per-game bindings/turbo and file backups.
-- It never changes global input mappings and never bundles SWF/ROM files, saves, BIOS or fonts; ArkOS/ArkOS4Clone packages include the licensed keyboard-capable `player/ruffle-native-keys` (see [player notes](docs/arkos4clone-player.md)).
+- It never changes global input mappings and never bundles SWF/ROM files, saves, BIOS or fonts; Handheld packages include the licensed keyboard-capable `player/ruffle-native-keys` (see [player notes](docs/arkos4clone-player.md)).
 
 ## Current status and real evidence
 
-Current version: **0.4.0-alpha.2** (pre-release, handheld keyboard input and BvS default controls fix). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
+Current version: **0.4.0-alpha.3** (pre-release, ROCKNIX bundled runtime/player and internal-ROM path fix). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
 
 | Area | Current status | Evidence |
 |---|---|---|
@@ -36,11 +36,11 @@ Current version: **0.4.0-alpha.2** (pre-release, handheld keyboard input and BvS
 
 | Your system | Package | Requirements | How to start |
 |---|---|---|---|
-| **Windows 10/11** | `gamesboom_flash-*-windows.zip` from [the 0.4.0-alpha.2 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.2) | Python 3 (tick Add python.exe to PATH) + official [Ruffle Desktop](https://ruffle.rs/#downloads) | Extract → double-click **`Launch.cmd`** → choose library → open details → play |
+| **Windows 10/11** | `gamesboom_flash-*-windows.zip` from [the 0.4.0-alpha.3 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.3) | Python 3 (tick Add python.exe to PATH) + official [Ruffle Desktop](https://ruffle.rs/#downloads) | Extract → double-click **`Launch.cmd`** → choose library → open details → play |
 | **macOS** | `gamesboom_flash-*-macos.zip` | Python 3 + Ruffle Desktop | Extract → double-click **`Launch.command`** (right-click Open if blocked on first run) |
 | **Linux** | `gamesboom_flash-*-linux.zip` | `python3-tk` (Ubuntu/Debian: `sudo apt install python3-tk`) + Ruffle Desktop | Extract → run **`Launch.sh`** |
 | **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` or `-arkos.zip` | Existing Ruffle Handheld directory on card (package now includes `player/ruffle-native-keys`) | Power off, remove card, extract `gamesboom_flash/` into the **EASYROMS root**; on a plain ArkOS card run `gamesboom_flash/install-arkos.sh` once; boot and open **Gamesboom Flash** |
-| **R36S · ROCKNIX** | `gamesboom_flash-*-rocknix-r36s.zip` | Existing Ruffle Handheld native player on card | Extract `gamesboom_flash/` to `/storage/roms/`, run `gamesboom_flash/install-rocknix.sh` once |
+| **R36S · ROCKNIX** | `gamesboom_flash-*-rocknix-r36s.zip` | No preinstalled player required (bundled Ruffle Handheld runtime + patched player) | Follow [ROCKNIX notes](docs/rocknix-card.md): for offline cards run `ROCKNIX_STORAGE_ROOT=/media/$USER/STORAGE bash gamesboom_flash/install-rocknix.sh`; do not write only the underlying `/storage/roms` |
 | Android / iOS / other handhelds | Not provided | — | Not adapted; contribute via [adapter notes](docs/adapter.md) |
 
 First desktop run: install Python 3 and Ruffle Desktop, extract and start the launcher. Ruffle is auto-detected from common paths; if not found, select it from the **Ruffle Player** card on Home. Open **Game Library**, choose your SWF folder, inspect the selected game and controls, then start through the pre-launch check. Closing the Ruffle window returns to the launcher. The desktop build has no handheld FN overlay.

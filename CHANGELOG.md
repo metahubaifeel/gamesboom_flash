@@ -3,6 +3,21 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.3] - 2027-01-01
+
+### Fixed
+
+- ROCKNIX packaging now includes the keyboard-capable
+  `player/ruffle-native-keys` and a vendored Ruffle Handheld runtime under
+  `gamesboom_flash/vendor/rocknix/`; fresh ROCKNIX cards can run Flash without
+  separately installing Ruffle Handheld.
+- `install-rocknix.sh` now targets `/storage/games-internal/roms` when present
+  and supports offline mounted `STORAGE` via `ROCKNIX_STORAGE_ROOT`. ROCKNIX
+  bind-mounts `/storage/roms` over that directory at boot; writing only to the
+  card's underlying `/storage/roms` made Flash files disappear on the device.
+- Added `docs/rocknix-card.md` with the internal-ROM mount pitfall, one-command
+  offline installation and `essway.service` restart note.
+
 ## [0.4.0-alpha.2] - 2027-01-01
 
 ### Fixed
