@@ -38,6 +38,23 @@ if [ -z "${JJF_ES_CFG:-}" ] && [ ! -e "$CFG" ]; then
     CFG=/etc/emulationstation/es_systems.cfg
   fi
 fi
+# 512MB compressed zram swap (faster than SD swap on 1GB units).
+if [ "$(id -u)" = 0 ] && [ -d "$STORAGE/.config" ]; then
+  mkdir -p "$STORAGE/.config/system.d/multi-user.target.wants"
+  cat > "$STORAGE/.config/system.d/gamesboom-zram.service" <<'UNIT'
+[Unit]
+Description=Gamesboom 512MB zram swap for low-memory handhelds
+After=local-fs.target
+Before=gamesboom-swap.service essway.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c "modprobe zram 2>/dev/null || true; if [ -e /dev/zram0 ]; then echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm; [ \"$(cat /sys/block/zram0/disksize 2>/dev/null)\" = 0 ] && echo 536870912 > /sys/block/zram0/disksize; mkswap /dev/zram0 >/dev/null 2>&1 || true; swapon -p 100 /dev/zram0 2>/dev/null || true; fi; echo 100 > /proc/sys/vm/swappiness"
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+UNIT
+  ln -sfn ../gamesboom-zram.service "$STORAGE/.config/system.d/multi-user.target.wants/gamesboom-zram.service"
+fi
 # Refresh gamelist and flatten new multi-SWF folders before ES starts.
 if [ "$(id -u)" = 0 ] && [ -d "$STORAGE/.config" ]; then
   mkdir -p "$STORAGE/.config/system.d/multi-user.target.wants"

@@ -67,3 +67,9 @@ ROCKNIX 的字体目录是 `/usr/share/fonts/truetype/noto-cjk/NotoSansCJKsc-Reg
 `Couldn't open /usr/share/fonts/TTF/DejaVuSans.ttf` 并立即关闭。0.4.0-alpha.6 的
 `prebuilt/quick-menu.so` 已加入 ROCKNIX 字体回退（Noto CJK sc / DejaVu Condensed /
 Liberation Sans），并保留 L2/R2 的 `paddle2:b6,paddle3:b7` 鼠标点击映射。
+
+## ROCKNIX 低内存性能补充
+
+- 1GB ROCKNIX 上《造梦西游》约 291MB / 386 个 SWF，Ruffle 运行时 RSS 约 590MB + CPU 高占用；与 Sway/ES 常驻约 140MB 同抢 1GB，帧率和输入延迟会偏高。
+- `install-rocknix.sh` 同时安装 `gamesboom-zram.service`：加载 `zram`、512MB LZ4 压缩内存交换（优先级 100），并设置 `swappiness=100`，优先走内存压缩而不是 SD 卡 swapfile，改善大 SWF 的卡顿。
+- 指针速度：FN → 摇杆/指针测试，L1/R1 调整 50%-300%，保存为 profile `#pointer_speed=`。

@@ -3,6 +3,16 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.13] - 2027-01-01
+
+### Performance
+
+- Added `gamesboom-zram.service` to ROCKNIX installer: 512MB LZ4 zram swap
+  priority 100 + swappiness 100, reducing SD-card swap stalls on 1GB units
+  (e.g. 造梦西游 multi-SWF load).
+- Documented 造梦西游 memory/CPU baseline and pointer-speed controls in
+  `docs/rocknix-card.md`.
+
 ## [0.4.0-alpha.12] - 2027-01-01
 
 ### Fixed
