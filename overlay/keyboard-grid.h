@@ -63,9 +63,8 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  char title[160],cur[64];
  snprintf(title,sizeof(title),"%s  →  %s",ui_name(row),label(vk,cur));
  ok=ok&&ui_text_fit(r,f,20,66,590,UI_TEXT,title);
- ok=ok&&ui_text_fit(r,small,20,96,600,UI_MUTED,I18N("overlay.pick_the_keyboard_key_or_mouse_action_se"));
- ui_panel(r,16,120,608,258,16,UI_SURFACE,UI_STROKE);
- int top=130;
+ ui_panel(r,16,104,608,274,16,UI_SURFACE,UI_STROKE);
+ int top=114;
  for(int i=0;i<NCAPS;i++){
     const Cap *c=caps+i;int x=24+56*c->col,y=top+40*c->row;bool enabled=available(row,c->vk);
 #ifdef NGP_SESSION_MOUSE
@@ -103,13 +102,7 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  char detail[220],vlabel[64];
  KeyOwners here=cap_owners(caps[focus].vk,draft);
  snprintf(detail,sizeof(detail),"%s  ←  %s",label(caps[focus].vk,vlabel),here.count?here.list:I18N("overlay.no_action"));
- ok=ok&&ui_text_fit(r,small,20,386,550,UI_ACCENT,detail);
- const char *note=I18N("overlay.a_replaces_y_adds_a_combo_dot_shared_wit");
-#ifdef NGP_SESSION_MOUSE
- if(row==SELECT_ROW||row==START_ROW)note=I18N("overlay.custom_tap_fires_on_release_select_start");
- if(pointer_owns_row(row,draft_src))note=I18N("overlay.these_directions_drive_the_pointer_chang");
-#endif
- ok=ok&&ui_text_fit(r,small,20,410,600,UI_MUTED,note);
+ ok=ok&&ui_text_fit(r,small,20,390,550,UI_ACCENT,detail);
  ui_round_rect(r,0,430,640,1,0,UI_STROKE);
  const SDL_Color key=UI_ACCENT,lab=UI_TEXT2;
  int x=18;
@@ -120,8 +113,7 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  ok=ok&&text(r,small,x,442,key,"Y");x+=tw(small,"Y")+4;
  ok=ok&&text(r,small,x,442,lab,I18N("overlay.add"));x+=tw(small,I18N("overlay.add"))+11;
  ok=ok&&text(r,small,x,442,key,"B");x+=tw(small,"B")+4;
- ok=ok&&text(r,small,x,442,lab,I18N("overlay.done"));x+=tw(small,I18N("overlay.done"))+11;
- ok=ok&&text(r,small,x,442,UI_MUTED,I18N("overlay.m_discard"));
+ ok=ok&&text(r,small,x,442,lab,I18N("overlay.done"));
  if(ok)ui_present(r);
  return ok;
 }

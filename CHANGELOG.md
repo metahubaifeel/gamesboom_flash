@@ -3,6 +3,16 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.16] - 2027-01-01
+
+### Changed
+
+- Removed redundant descriptions/status/help lines across overlay pages:
+  home is now a clean 11-row list, bindings panel only shows current control,
+  stick/restore/keyboard pages drop explanatory paragraphs, confirmation
+  dialogs are compact. Render screenshots rechecked for overlap.
+- Pointer speed remains in pointer source page with compact speed bar.
+
 ## [0.4.0-alpha.15] - 2027-01-01
 
 ### Changed
