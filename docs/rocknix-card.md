@@ -70,6 +70,6 @@ Liberation Sans），并保留 L2/R2 的 `paddle2:b6,paddle3:b7` 鼠标点击映
 
 ## ROCKNIX 低内存性能补充
 
-- 1GB ROCKNIX 上《造梦西游》约 291MB / 386 个 SWF，Ruffle 运行时 RSS 约 590MB + CPU 高占用；与 Sway/ES 常驻约 140MB 同抢 1GB，帧率和输入延迟会偏高。
-- `install-rocknix.sh` 同时安装 `gamesboom-zram.service`：加载 `zram`、512MB LZ4 压缩内存交换（优先级 100），并设置 `swappiness=100`，优先走内存压缩而不是 SD 卡 swapfile，改善大 SWF 的卡顿。
+- 1GB ROCKNIX 上《造梦西游》约 291MB / 386 个 SWF，Ruffle 运行时 RSS 约 590MB + CPU 高占用；与 Sway/ES 同抢 1GB，帧率和输入延迟会偏高。
+- 不建议在该内核上启用 zram：启用 zram + swappiness=100 后出现过整机黑屏/噪音崩溃，已移除 `gamesboom-zram.service`，只保留 2GB swapfile（swappiness=80）。
 - 指针速度：FN → 摇杆/指针测试，L1/R1 调整 50%-300%，保存为 profile `#pointer_speed=`。

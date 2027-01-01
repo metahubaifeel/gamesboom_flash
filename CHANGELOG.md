@@ -3,6 +3,16 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.18] - 2027-01-01
+
+### Fixed
+
+- Removed `gamesboom-zram.service` from ROCKNIX installer and device:
+  zram + swappiness=100 coincided with a full-device black-screen/noise crash;
+  ROCKNIX now keeps only the 2GB swapfile with swappiness=80.
+- Updated existing ROCKNIX profiles with default `south=74` to
+  `south=74+mouse_left` (matching ArkOS and default profile).
+
 ## [0.4.0-alpha.17] - 2027-01-01
 
 ### Fixed
