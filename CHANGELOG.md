@@ -3,6 +3,16 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.15] - 2027-01-01
+
+### Changed
+
+- Pointer source page cleaned up: removed long explanation lines and status
+  text overlap; four source cards + one compact speed bar row (pointer speed,
+  progress bar, percentage) and footer `A 选择 / B 返回 / L1/R1 速度 / FN 关闭`.
+  Pointer speed control moved here (stick test page no longer duplicates it);
+  screenshot re-rendered and checked.
+
 ## [0.4.0-alpha.14] - 2027-01-01
 
 ### Changed

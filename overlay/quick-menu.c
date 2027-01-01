@@ -998,7 +998,7 @@ static bool paint_bindings(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,c
 static bool paint_pointer(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
     (void)draft;
     bool ok=paint_topbar(r,f,small);
-    ok=ok&&paint_heading(r,f,small,I18N("overlay.mouse_pointer"),I18N("overlay.choose_which_input_moves_the_arrow_curso"));
+    ok=ok&&paint_heading(r,f,small,I18N("overlay.mouse_pointer"),ui_en?"Choose pointer input":"选择指针输入");
     for(int i=0;i<4;i++){
         int x=i%2?328:16,y=i<2?124:246;
         bool sel=i==row;
@@ -1014,13 +1014,14 @@ static bool paint_pointer(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,co
         if(sel)ui_disc(r,rx,ry,4,UI_ACCENT);
         if(i==mouse_src)ok=ok&&ui_pill(r,small,x+16,y+80,20,I18N("overlay.active_2"),UI_SURFACE3,UI_ACCENT2);
     }
-    ok=ok&&ui_text_fit(r,small,20,366,600,UI_TEXT2,I18N("overlay.move_chosen_source_click_l2_left_r2_righ"));
-    ok=ok&&ui_text_fit(r,small,20,386,600,UI_MUTED,I18N("overlay.a_b_x_y_remain_keyboard_keys_not_mouse_c"));
-    char psp[96];snprintf(psp,sizeof(psp),ui_en?"Pointer speed %d%% (D-pad left/right or L1/R1)":"指针速度 %d%%（十字左右 或 L1/R1）",(int)(pointer_speed*100.0f+0.5f));
-    ok=ok&&ui_text_fit(r,small,20,406,600,UI_ACCENT2,psp);
-    ok=ok&&paint_status_line(r,small,status);
-    const char *keys[]={"A","B","FN"};const char *labs[]={I18N("overlay.select_2"),I18N("overlay.back"),I18N("overlay.close")};
-    paint_footer(r,small,keys,labs,3);
+    ui_panel(r,16,366,608,52,14,UI_SURFACE,UI_STROKE);
+    ok=ok&&text(r,f,36,381,UI_TEXT,ui_en?"Pointer speed":"指针速度");
+    char pv[24];snprintf(pv,sizeof(pv),"%d%%",(int)(pointer_speed*100.0f+0.5f));
+    ok=ok&&text(r,f,594-tw(f,pv),381,UI_ACCENT,pv);
+    ui_progress(r,250,392,254,6,(int)((pointer_speed-0.50f)/2.50f*100.0f+0.5f),UI_ACCENT);
+    const char *keys[]={"A","B","L1/R1","FN"};
+    const char *labs[]={I18N("overlay.select_2"),I18N("overlay.back"),ui_en?"Speed":"速度",I18N("overlay.close")};
+    paint_footer(r,small,keys,labs,4);
     if(ok)ui_present(r);
     return ok;
 }
@@ -1050,8 +1051,6 @@ static bool paint_stick_test(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const c
     ok=ok&&text(r,small,332,198,UI_MUTED,I18N("overlay.curve"));
     ok=ok&&text(r,small,482-tw(small,cv),198,UI_ACCENT,cv);
     ui_progress(r,332,226,140,6,(cp-50)/2,UI_ACCENT);
-    char sp[64];snprintf(sp,sizeof(sp),ui_en?"Pointer speed %d%% (L1/R1)":"指针速度 %d%% (L1/R1)",(int)(pointer_speed*100.0f+0.5f));
-    ok=ok&&ui_text_fit(r,small,332,244,276,UI_ACCENT2,sp);
     (void)cv;
     int gx=496,gy=148,gw=112,gh=112;
     ui_panel(r,gx,gy,gw,gh,10,UI_SURFACE2,UI_STROKE);
@@ -1442,8 +1441,6 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                         else if(b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)stick_deadzone=clampf(stick_deadzone+0.02f,0.05f,0.50f);
                         else if(b==SDL_CONTROLLER_BUTTON_DPAD_UP)stick_curve=clampf(stick_curve+0.10f,0.50f,2.50f);
                         else if(b==SDL_CONTROLLER_BUTTON_DPAD_DOWN)stick_curve=clampf(stick_curve-0.10f,0.50f,2.50f);
-                        else if(b==slots[4])pointer_speed=clampf(pointer_speed-0.10f,0.50f,3.00f);
-                        else if(b==slots[5])pointer_speed=clampf(pointer_speed+0.10f,0.50f,3.00f);
                         int fi=face(b);
                         if(fi>=0 && fi<SELECT_ROW){
                             int keys=draft[fi];
