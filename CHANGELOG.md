@@ -3,6 +3,15 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.11] - 2027-01-01
+
+### Fixed
+
+- Restored the intended default A binding: `south=74+mouse_left` (J +
+  left mouse) in `default.profile` and BvS preset; 0.4.0 UI had regressed it
+  to `south=74`. Existing per-game profiles are preserved; in the FN key
+  picker A replaces and Y appends a combo action (X removes).
+
 ## [0.4.0-alpha.10] - 2027-01-01
 
 ### Fixed

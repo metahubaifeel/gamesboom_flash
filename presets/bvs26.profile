@@ -2,7 +2,7 @@
 #stick_deadzone=20
 #stick_curve=100
 pointer_source=right_stick
-south=74
+south=74+mouse_left
 east=75
 west=85
 north=73
