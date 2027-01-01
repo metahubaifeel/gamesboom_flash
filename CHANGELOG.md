@@ -3,6 +3,14 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.9] - 2027-01-01
+
+### Fixed
+
+- ROCKNIX installer now installs `gamesboom-sync.service` Before=essway.service
+  so dropping a new multi-SWF folder into `flash/` and rebooting/flattening
+  happens automatically without a manual `sync_gamelist.py` command.
+
 ## [0.4.0-alpha.8] - 2027-01-01
 
 ### Fixed

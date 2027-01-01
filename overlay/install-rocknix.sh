@@ -38,6 +38,23 @@ if [ -z "${JJF_ES_CFG:-}" ] && [ ! -e "$CFG" ]; then
     CFG=/etc/emulationstation/es_systems.cfg
   fi
 fi
+# Refresh gamelist and flatten new multi-SWF folders before ES starts.
+if [ "$(id -u)" = 0 ] && [ -d "$STORAGE/.config" ]; then
+  mkdir -p "$STORAGE/.config/system.d/multi-user.target.wants"
+  cat > "$STORAGE/.config/system.d/gamesboom-sync.service" <<'UNIT'
+[Unit]
+Description=Gamesboom Flash gamelist/multi-SWF sync
+After=local-fs.target
+Before=essway.service
+[Service]
+Type=oneshot
+Environment=GAMESBOOM_ROM_ROOT=/storage/roms
+ExecStart=/bin/bash /storage/roms/gamesboom_flash/sync-gamelist.sh
+[Install]
+WantedBy=multi-user.target
+UNIT
+  ln -sfn ../gamesboom-sync.service "$STORAGE/.config/system.d/multi-user.target.wants/gamesboom-sync.service"
+fi
 # 1GB RK3326 ROCKNIX units need swap for Ruffle; the stock image has none.
 if [ "$(id -u)" = 0 ] && [ -d "$STORAGE/.config" ]; then
   SWAPFILE="$STORAGE/swapfile"
