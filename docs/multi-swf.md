@@ -1,51 +1,45 @@
-# 多文件 Flash（多 SWF）游戏支持
+# 多文件 Flash（多 SWF）游戏：自动变成单选入口
 
-一个多文件 Flash 游戏就是一个文件夹，放在 `/roms/flash/`（ROCKNIX 为
-`/storage/games-internal/roms/flash/`）下：
+把整个多 SWF 游戏文件夹直接拖进 `<roms>/flash/` 即可；**不需要用户自己判断
+点哪个 SWF**。
+
+`sync_gamelist.py` 会对 `flash/` 下的每个子文件夹执行自动整理：
+
+1. 识别入口 SWF：
+   - `xcmFlashConfig.json` / `game.json` / `launch.json` 的
+     `core` / `main` / `entry` / `swf` 字段优先；
+   - 其次 `main.swf` / `root.swf` / `index.swf` / `start.swf` / `launch.swf`；
+   - 再找根目录名含 `开始玩` / `开始游戏`，或 `start` / `play` / `index` /
+     `launch` 的 SWF（例如 `用Animate打开我开始玩.swf`）。
+2. 把入口 SWF 复制到 `flash/<游戏名>.swf`，作为 ES 中唯一可点的游戏条目。
+3. 把原文件夹整体移动到 `flash_data/<游戏名>/`（不在 `flash/` 扫描树里，
+   不会占满 ES 列表）。
+4. `launch.py` 检测到顶层 `<游戏名>.swf` 有对应的 `flash_data/<游戏名>/`，
+   自动进入多文件模式，把资源全部软链接进本次会话目录，再启动 Ruffle。
+5. 原有的游戏名、playcount、lastplayed 等 gamelist 元数据会保留迁移。
+
+所以 ES 的 Flash 列表只显示：
 
 ```
 flash/
+  kingdomrush.swf
+  死神VS火影2.6.swf
+  死神vs火影vs造梦西游.swf   ← 自动生成的单一入口
+  造梦西游.swf               ← 自动生成的单一入口
+  冒险王·神兵传奇.swf        ← 自动生成的单一入口
+flash_data/
+  死神vs火影vs造梦西游/      ← 完整资源，不显示在 ES 列表
   造梦西游/
-    0_L4399Main_gamefile-offine-mod.swf
-    ActivityInterfacev3840.swf
-    ...
-    xcmFlashConfig.json
-  死神vs火影vs造梦西游/
-    用Animate打开我开始玩.swf
-    OtherMat_v8.swf
-    ...
+  冒险王·神兵传奇/
 ```
 
-## 启动入口识别
-
-`sync_gamelist.py` 只把一个入口 SWF 展示到 ES，避免资源 SWF 占满列表；优先级：
-
-1. 文件夹内 `xcmFlashConfig.json` / `game.json` / `launch.json` 的
-   `core` / `main` / `entry` / `swf` 字段；
-2. 根目录 `main.swf` / `root.swf` / `index.swf` / `start.swf` / `launch.swf`；
-3. 根目录名称含 `开始玩` / `开始游戏`，或 `start` / `play` / `index` / `launch`
-   的 SWF（例如 `用Animate打开我开始玩.swf`）；
-4. 根目录第一个 SWF；否则目录内第一个 SWF。
-
-## 运行时
-
-`launch.py` 判断入口 SWF 位于 `/roms/flash/` 子目录时进入多文件模式，把该文件夹
-里的资源（包括子目录、SWF、音乐、地图数据等）逐个链接到游戏会话目录，然后使用
-补丁键盘播放器 `player/ruffle-native-keys` 启动。每个游戏在
-`gamesboom_flash-data/games/<hash>/` 下有独立 storage 和按键 profile。
-
-ROCKNIX 包里也内置了 `ports/rufflehandheld/runtime/core/native_multifile` 作为
-回退。旧版 RKH 的 `native_multifile` 固定读取 `/tmp/gdata_`，当前启动器优先使用
-`ruffle-native-keys`（读取会话 `./ruffle_data`），所以多文件游戏不需要手工复制
-sidecar 到 `flash_data/`。
-
-修改游戏目录后执行一次：
+刷新命令：
 
 ```sh
 python3 /storage/roms/gamesboom_flash/sync_gamelist.py /storage/roms
 systemctl restart essway.service        # ROCKNIX
-# 或 sudo systemctl restart emulationstation  # ArkOS
+# sudo systemctl restart emulationstation  # ArkOS
 ```
 
-ROCKNIX 若离线在电脑上改卡，路径必须是 `STORAGE/games-internal/roms/flash/`，
-不是被 bind mount 遮挡的底层 `STORAGE/roms/flash/`。
+ROCKNIX 离线写卡必须写到 `STORAGE/games-internal/roms/`；`flash_data/` 和
+`flash/` 同级，不需要手动编辑 ES 系统配置或判断主 SWF。

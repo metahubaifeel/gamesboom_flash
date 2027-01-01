@@ -2,12 +2,15 @@
 """Keep ES gamelists in sync with /roms/flash and /roms/gba.
 
 Preserves existing <game> metadata (playcount, name, images) for files that
-still exist. Multi-file Flash folders expose only their main SWF so helper
-resource SWFs do not clutter the menu. Python 3.7 compatible.
+still exist. Multi-file Flash folders are promoted to a flat top-level entry
+SWF plus a private flash_data/<name>/ asset directory (outside the ES scan
+tree) so ES shows one clickable game, not a folder of helper SWFs. Python 3.7
+compatible.
 """
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import re
@@ -46,6 +49,10 @@ def save(path, entries):
         fd, tmp = tempfile.mkstemp(prefix=".gamelist.", dir=str(path.parent))
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+        try:
+            os.chmod(tmp, 0o644)
+        except OSError:
+            pass
         os.replace(tmp, str(path))
     finally:
         if tmp and os.path.exists(tmp):
@@ -102,31 +109,87 @@ def flash_main(folder):
                 return q
     return top[0] if top else swfs[0]
 
+def migrate_multi_folder(folder):
+    """Promote a multi-SWF folder to a flat ES entry plus flash_data assets.
+
+    EmulationStation always shows subdirectories as folders. Moving the
+    resources to <root>/flash_data/<name>/ and copying the entry SWF to
+    <root>/flash/<name>.swf makes one clickable game instead of a folder of
+    resource SWFs, while launch.py finds the private asset directory outside
+    the scanned flash tree.
+    """
+    main = flash_main(folder)
+    if not main:
+        return None
+    flash = ROOT / "flash"
+    entry = flash / (folder.name + ".swf")
+    dest = ROOT / "flash_data" / folder.name
+    if entry.exists() or dest.exists():
+        return None
+    try:
+        shutil.copy2(main, entry)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(folder), str(dest))
+        return entry
+    except OSError:
+        try:
+            if entry.exists(): entry.unlink()
+        except OSError:
+            pass
+        return None
+
 def sync_flash():
     d = ROOT / "flash"
     if not d.is_dir():
         return
     old = load(d / "gamelist.xml")
     entries = {}
+    entries_old = []
     for p in sorted(d.iterdir(), key=lambda x: x.name.lower()):
         if p.name.startswith("."):
             continue
         if p.is_file() and p.suffix.lower() == ".swf":
             rel, display = p.name, p.stem
+            el = old.get(rel)
+            if el is None:
+                el = ET.Element("game")
+                ET.SubElement(el, "name").text = display
+            elif not (el.findtext("name") or "").strip():
+                ET.SubElement(el, "name").text = display
+            entries[rel] = el
         elif p.is_dir():
             main = flash_main(p)
             if not main:
                 continue
-            rel, display = main.relative_to(d).as_posix(), p.name
+            old_prefix = p.name + "/"
+            # preserve metadata from an older nested gamelist entry
+            previous = None
+            for k, el in old.items():
+                if k.startswith(old_prefix):
+                    previous = el
+                    break
+            entry = migrate_multi_folder(p)
+            if entry is None:
+                # Collision or move failure: leave existing structure visible.
+                rel = main.relative_to(d).as_posix()
+                el = old.get(rel) or previous
+                if el is None:
+                    el = ET.Element("game")
+                    ET.SubElement(el, "name").text = p.name
+                elif not (el.findtext("name") or "").strip():
+                    ET.SubElement(el, "name").text = p.name
+                entries[rel] = el
+            else:
+                rel = entry.name
+                el = previous
+                if el is None:
+                    el = ET.Element("game")
+                    ET.SubElement(el, "name").text = p.name
+                elif not (el.findtext("name") or "").strip():
+                    ET.SubElement(el, "name").text = p.name
+                entries[rel] = el
         else:
             continue
-        el = old.get(rel)
-        if el is None:
-            el = ET.Element("game")
-            ET.SubElement(el, "name").text = display
-        elif not (el.findtext("name") or "").strip():
-            ET.SubElement(el, "name").text = display
-        entries[rel] = el
     save(d / "gamelist.xml", entries)
 
 def pretty_stem(stem):

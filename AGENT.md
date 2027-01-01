@@ -50,20 +50,18 @@ sudo systemctl restart emulationstation
 
 ## 4. 多 SWF（多文件）游戏
 
-把一个游戏文件夹整个放到 `<roms>/flash/` 下（ROCKNIX 为
-`/storage/games-internal/roms/flash/`）。入口识别顺序：
-1. 文件夹内 `xcmFlashConfig.json` / `game.json` / `launch.json` 的
-   `core` / `main` / `entry` / `swf`
-2. `main.swf`、`root.swf`、`index.swf`、`start.swf`
-3. 名称含 `开始玩` / `开始游戏`（如 `用Animate打开我开始玩.swf`）
-4. 顶层第一个 SWF
-
-然后刷新：
+用户只需要把整个游戏文件夹放进 `<roms>/flash/`（ROCKNIX 为
+`/storage/games-internal/roms/flash/`），然后运行一次：
 ```sh
 python3 /storage/roms/gamesboom_flash/sync_gamelist.py /storage/roms
 systemctl restart essway.service        # ROCKNIX；ArkOS 用 emulationstation
 ```
-详见 `docs/multi-swf.md`。
+脚本会自动把文件夹整理为：
+- `flash/<游戏名>.swf`：单个可点击入口（自动识别 core/main/开始玩等）
+- `flash_data/<游戏名>/`：完整多 SWF 资源目录（不在 ES 扫描树里）
+- `gamelist.xml`：只保留每个游戏一个条目，保留 playcount 等元数据
+
+不需要用户手动判断点哪个 SWF，也不需要改 ES 设置。详见 `docs/multi-swf.md`。
 
 ## 5. 关键文件/排错
 

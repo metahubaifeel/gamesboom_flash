@@ -10,7 +10,7 @@
 **在 R36S 掌机和 Windows / macOS / Linux 电脑上运行本地 Flash（SWF）游戏的统一启动器。**  
 不刷机，不改系统全局输入，不捆绑游戏；一个项目同时提供掌机顶层 Flash 入口、游戏内 FN 菜单和桌面启动器。
 
-[下载 0.4.0-alpha.7](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.7) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.7/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
+[下载 0.4.0-alpha.8](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.8) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.8/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
 
 ## 项目定位
 
@@ -49,7 +49,7 @@
 
 **单文件与多文件规则：** 单文件 `xxx.swf` 直接放 `EASYROMS/flash/`；带资源的多文件游戏在 `EASYROMS/flash/` 下保留原文件夹结构，把主 SWF 和全部资源一起放入（例如 `乐高格斗忍者/main.swf`）。不要使用 `storage`、`config.ron`、`movie.swf` 作为游戏目录/文件名。
 
-**多文件（多 SWF）游戏规则：** 把整个文件夹放到 `flash/` 下，入口识别支持 `xcmFlashConfig.json`/`game.json` 的 `core` 字段、`main.swf`、`用Animate打开我开始玩.swf` 等；详见 [多文件说明](docs/multi-swf.md)。
+**多文件（多 SWF）游戏规则：** 把整个文件夹放到 `flash/` 下即可；同步脚本会自动生成 `flash/<游戏名>.swf` 单入口并把资源移到 `flash_data/<游戏名>/`，ES 不再显示文件夹让用户猜点哪个；详见 [多文件说明](docs/multi-swf.md)。
 
 **方法 A · 电脑下载后拖放（新手）：** 下载 `.swf`（多文件先解压）→ 关机拔卡插读卡器 → 打开 `EASYROMS\flash` → 单文件拖进根目录，多文件把**整个文件夹**拖进去 → 安全弹出 → 插回掌机开机。开机时 `sync-gamelist.sh` 自动刷新列表。
 

@@ -275,7 +275,14 @@ def launch(args):
             raise UserError("Native companion runtime missing: " + str(helper))
         return subprocess.run(["/bin/bash", str(helper)]).returncode or 0
     flash_root = (root / "flash").resolve()
-    multi = movie.parent != flash_root
+    asset_source = None
+    if movie.parent == flash_root:
+        for candidate in (root / "flash_data" / movie.stem,
+                          root / "flash_data" / (movie.stem + ".files")):
+            if candidate.is_dir():
+                asset_source = candidate
+                break
+    multi = movie.parent != flash_root or asset_source is not None
     player = find_player(movie, root, multi)
     arrowcursor = find_arrowcursor()
     quick_menu = Path(os.environ.get("GAMESBOOM_QUICK_MENU") or os.environ.get("JJF_QUICK_MENU") or (HERE / "quick-menu.so"))
@@ -327,7 +334,12 @@ def launch(args):
         assets = state / "assets"
         if not multi and assets.is_symlink():
             raise UserError("Linked asset directory not supported")
-        source = assets if not multi and assets.is_dir() else movie.parent
+        if assets.is_dir() and movie.parent == flash_root and asset_source is None:
+            source = assets
+        elif asset_source is not None:
+            source = asset_source
+        else:
+            source = movie.parent
         for item in source.iterdir():
             if item == movie or item.name.startswith("."):
                 continue

@@ -3,6 +3,21 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.8] - 2027-01-01
+
+### Fixed
+
+- multi-SWF ES entries: `sync_gamelist.py` now **auto-migrates** folder games
+  from `flash/<name>/` to a single flat entry `flash/<name>.swf` (copied entry
+  SWF) plus `flash_data/<name>/` (private resource directory outside the ES
+  scan tree), preserving playcount/name metadata. Users no longer see a folder
+  full of resource SWFs or have to guess which one to click.
+- `launch.py` resolves `flash_data/<stem>/` (and legacy state/assets) for flat
+  entries and enters multi-file mode; session copies symlink all resources.
+- Re-applied migration on ArkOS 192.168.100.131 and ROCKNIX card; ES lists
+  造梦西游 / 冒险王·神兵传奇 / 死神vs火影vs造梦西游 as single entries.
+- Added 0644 permissions for generated gamelist.xml in sync script.
+
 ## [0.4.0-alpha.7] - 2027-01-01
 
 ### Fixed

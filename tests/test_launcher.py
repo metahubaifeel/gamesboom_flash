@@ -101,10 +101,27 @@ class Fixture(unittest.TestCase):
         import xml.etree.ElementTree as ET
         root = ET.parse(flash / "gamelist.xml").getroot()
         paths = {g.findtext("path") for g in root.findall("game")}
-        self.assertIn("./造梦西游/0_L4399Main_gamefile-offine-mod.swf", paths)
-        self.assertIn("./死神vs火影vs造梦西游/用Animate打开我开始玩.swf", paths)
+        self.assertIn("./造梦西游.swf", paths)
+        self.assertIn("./死神vs火影vs造梦西游.swf", paths)
         self.assertNotIn("./造梦西游/aaa_helper.swf", paths)
         self.assertNotIn("./死神vs火影vs造梦西游/4399.swf", paths)
+        self.assertTrue((flash / "造梦西游.swf").is_file())
+        self.assertTrue((self.roms / "flash_data/造梦西游/xcmFlashConfig.json").is_file())
+        self.assertFalse((flash / "造梦西游").exists())
+        self.assertTrue((self.roms / "flash_data/死神vs火影vs造梦西游/用Animate打开我开始玩.swf").is_file())
+
+    def test_launch_finds_flash_data_asset_dir_for_flat_entry(self):
+        flash = self.roms / "flash"
+        (flash / "bundle.swf").write_bytes(probe())
+        assets = self.roms / "flash_data/bundle"
+        assets.mkdir(parents=True)
+        (assets / "resource.swf").write_bytes(probe())
+        r = self.run_launch(flash / "bundle.swf")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rel = "bundle.swf"
+        game = self.state / "games" / hashlib.sha256(rel.encode()).hexdigest()
+        log = (game / "session.log").read_text()
+        self.assertIn("multi=yes", log)
 
     def test_launch_creates_isolated_state_and_applies_pending_restore(self):
         r = self.run_launch(self.movie)

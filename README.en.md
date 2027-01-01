@@ -10,7 +10,7 @@
 **One launcher for local Flash (SWF) games on R36S handhelds and Windows / macOS / Linux desktops.**  
 No flashing, no global input remapping, no bundled games; one project provides the top-level handheld Flash entry, the in-game FN menu and the desktop launcher.
 
-[Download 0.4.0-alpha.7](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.7) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.7/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
+[Download 0.4.0-alpha.8](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.8) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.8/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
 
 ## Project scope
 
@@ -47,7 +47,7 @@ First desktop run: install Python 3 and Ruffle Desktop, extract and start the la
 
 ### Adding games: drag & drop / SSH
 
-**Single-file and multi-file rule:** put a single `game.swf` directly in `EASYROMS/flash/`. For a multi-file game, keep its original folder under `EASYROMS/flash/` and keep the main SWF and all resources together (for example `LegoFighter/main.swf`). Do not use `storage`, `config.ron` or `movie.swf` as game folder/filename.
+**Single-file and multi-file rule:** put a single `game.swf` directly in `EASYROMS/flash/`; drop a multi-SWF folder into the same place. Sync promotes it to one flat `flash/<Game>.swf` entry plus `flash_data/<Game>/` resources so ES never shows a folder of helper SWFs. See [multi-SWF notes](docs/multi-swf.md).
 
 **Option A · Download on a PC and drag:** download the `.swf` (extract multi-file packs first) → power off and insert the card via a reader → open `EASYROMS\flash` → drag a single file into the root or drag the **whole folder** for a multi-file game → eject safely → boot the handheld. `sync-gamelist.sh` refreshes the list automatically on boot.
 
