@@ -59,3 +59,11 @@ grep -n '<name>flash</name>' /storage/.config/emulationstation/es_systems.cfg
   `guide:b10`，导致 FN/BTN_MODE 不会成为 SDL_GUIDE，quick-menu 无法唤出。启动器
   现在在 `SDL_GAMECONTROLLERCONFIG` 中注入带 `guide:b10` 的 ROCKNIX 映射；
   ArkOS 的 `GO-Super Gamepad` 映射保持不变。
+
+## ROCKNIX FN 字体（2027-01-01 验证）
+
+ROCKNIX 的字体目录是 `/usr/share/fonts/truetype/noto-cjk/NotoSansCJKsc-Regular.otf`，
+没有 `/usr/share/fonts/TTF/DejaVuSans.ttf`。旧 `quick-menu.so` 打开菜单时因此报
+`Couldn't open /usr/share/fonts/TTF/DejaVuSans.ttf` 并立即关闭。0.4.0-alpha.6 的
+`prebuilt/quick-menu.so` 已加入 ROCKNIX 字体回退（Noto CJK sc / DejaVu Condensed /
+Liberation Sans），并保留 L2/R2 的 `paddle2:b6,paddle3:b7` 鼠标点击映射。

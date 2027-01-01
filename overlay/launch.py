@@ -34,7 +34,8 @@ CONTROLLER = (
 ROCKNIX_CONTROLLER = (
     "19003982010000008811000088010000,r36s_Gamepad,"
     "a:b1,b:b0,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,"
-    "back:b8,start:b9,guide:b10,leftstick:b11,rightstick:b12,"
+    "paddle2:b6,paddle3:b7,back:b8,start:b9,guide:b10,"
+    "leftstick:b11,rightstick:b12,"
     "dpup:b13,dpdown:b14,dpleft:b15,dpright:b16,"
     "leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Linux,"
 )

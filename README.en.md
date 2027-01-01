@@ -10,7 +10,7 @@
 **One launcher for local Flash (SWF) games on R36S handhelds and Windows / macOS / Linux desktops.**  
 No flashing, no global input remapping, no bundled games; one project provides the top-level handheld Flash entry, the in-game FN menu and the desktop launcher.
 
-[Download 0.4.0-alpha.5](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.5) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.5/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
+[Download 0.4.0-alpha.6](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.6) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.6/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
 
 ## Project scope
 
@@ -20,7 +20,7 @@ No flashing, no global input remapping, no bundled games; one project provides t
 
 ## Current status and real evidence
 
-Current version: **0.4.0-alpha.5** (pre-release, ROCKNIX FN mapping and low-memory swap fixes). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
+Current version: **0.4.0-alpha.6** (pre-release, ROCKNIX FN font/mapping, swap and multi-SWF fixes). Agents start with [`AGENT.md`](AGENT.md). Evidence levels are kept separate; unverified hardware paths are not marked as passing.
 
 | Area | Current status | Evidence |
 |---|---|---|

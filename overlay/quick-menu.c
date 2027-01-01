@@ -382,9 +382,13 @@ static int ui_px(int n){return (int)(n*ui_density+0.5f);}
 static TTF_Font *open_ui_font(int px){
     static const char *paths[]={
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/noto-cjk/NotoSansCJKsc-Regular.otf",
         "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        "/usr/share/fonts/TTF/DejaVuSans.ttf",NULL};
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+        "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",NULL};
     for(int i=0;paths[i];i++){TTF_Font *f=TTF_OpenFont(paths[i],px);if(f)return f;}
     return NULL;
 }

@@ -3,6 +3,23 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.6] - 2027-01-01
+
+### Fixed
+
+- ROCKNIX `quick-menu.so` font discovery: ROCKNIX has
+  `/usr/share/fonts/truetype/noto-cjk/NotoSansCJKsc-Regular.otf` and no
+  `/usr/share/fonts/TTF/DejaVuSans.ttf`; FN opened but menu failed with
+  "Couldn't open /usr/share/fonts/TTF/DejaVuSans.ttf". Added ROCKNIX CJK and
+  Liberation/DejaVu fallbacks and rebuilt `prebuilt/quick-menu.so`
+  (GLIBC <= 2.27).
+- ROCKNIX mapping now preserves raw `b6`/`b7` as `paddle2`/`paddle3`
+  (L2/R2 mouse clicks in quick-menu) in addition to `guide:b10` for FN.
+- Added root `AGENT.md` with one-current-release, system-specific install
+  steps so future agents can install from the GitHub link without manual
+  system edits; ROCKNIX package already bundles runtime + patched player and
+  installer handles internal ROMs, swap and ES config.
+
 ## [0.4.0-alpha.5] - 2027-01-01
 
 ### Fixed
