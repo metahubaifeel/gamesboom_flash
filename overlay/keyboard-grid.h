@@ -106,12 +106,12 @@ static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const
  ui_round_rect(r,0,430,640,1,0,UI_STROKE);
  const SDL_Color key=UI_ACCENT,lab=UI_TEXT2;
  int x=18;
+ const char *a_lab=ui_en?"Add / remove":"添加 / 移除";
+ const char *x_lab=ui_en?"Clear":"清空";
  ok=ok&&text(r,small,x,442,key,"A");x+=tw(small,"A")+4;
- ok=ok&&text(r,small,x,442,lab,I18N("overlay.set"));x+=tw(small,I18N("overlay.set"))+11;
+ ok=ok&&text(r,small,x,442,lab,a_lab);x+=tw(small,a_lab)+11;
  ok=ok&&text(r,small,x,442,key,"X");x+=tw(small,"X")+4;
- ok=ok&&text(r,small,x,442,lab,I18N("overlay.remove"));x+=tw(small,I18N("overlay.remove"))+11;
- ok=ok&&text(r,small,x,442,key,"Y");x+=tw(small,"Y")+4;
- ok=ok&&text(r,small,x,442,lab,I18N("overlay.add"));x+=tw(small,I18N("overlay.add"))+11;
+ ok=ok&&text(r,small,x,442,lab,x_lab);x+=tw(small,x_lab)+11;
  ok=ok&&text(r,small,x,442,key,"B");x+=tw(small,"B")+4;
  ok=ok&&text(r,small,x,442,lab,I18N("overlay.done"));
  if(ok)ui_present(r);

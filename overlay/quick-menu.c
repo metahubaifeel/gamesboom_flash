@@ -1410,11 +1410,15 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
 #endif
             if(page==KEYBOARD){
 #ifdef NGP_SESSION_MOUSE
-                if(b==slots[0]){ /* A: replace with the highlighted key (intuitive remap) */
-                    if(available(row,caps[focus].vk))draft[row]=caps[focus].vk;
+                if(b==slots[0]){ /* A: toggle highlighted key (supports multiple keys per control) */
+                    int v=caps[focus].vk;
+                    int cur=draft[row];
+                    bool present=false;
+                    for(int t=cur;t;t>>=8)if((t&255)==v){present=true;break;}
+                    if(present)draft[row]=edit_member(cur,v,true);
+                    else if(available(row,v))draft[row]=edit_member(cur,v,false);
                 }
-                else if(b==slots[2])draft[row]=edit_member(draft[row],caps[focus].vk,true);
-                else if(b==slots[3])draft[row]=edit_member(draft[row],caps[focus].vk,false);
+                else if(b==slots[2])draft[row]=0; /* X: clear this control */
 #else
                 if(b==slots[0]){draft[row]=caps[focus].vk;page=BINDINGS;}
 #endif

@@ -3,6 +3,16 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.17] - 2027-01-01
+
+### Fixed
+
+- Keyboard key picker now uses **A = add/remove key** (toggle, up to 3 keys
+  per physical control), **X = clear control**, **B = done**; removed the
+  0.4.0 regression where A replaced the whole binding and required Y for
+  combos. Footer simplified to `A 添加/移除  X 清空  B 完成`. Existing
+  profiles and multi-key bindings are preserved.
+
 ## [0.4.0-alpha.16] - 2027-01-01
 
 ### Changed
