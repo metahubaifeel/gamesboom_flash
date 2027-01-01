@@ -3,6 +3,16 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.10] - 2027-01-01
+
+### Fixed
+
+- Seed the same arrow+WASD / J-K-U-I preset for 死神VS火影3.2 and 3.3 in
+  addition to 2.6; 2.6 on both test cards now uses the complete multi-SWF
+  `main.swf` + `fighter/` + `music/` assets in `flash_data/`.
+- 造梦西游 flat entry switched from `...offine-mod.swf` (hits Ruffle AVM2
+  AIR_3_4 XCMURLLoader error) to the older `...offine-mod2.swf` wrapper.
+
 ## [0.4.0-alpha.9] - 2027-01-01
 
 ### Fixed

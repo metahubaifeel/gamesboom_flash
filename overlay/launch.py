@@ -119,7 +119,11 @@ def safe_game(root, swf_arg):
     return swf, rel
 
 
-PRESET_PROFILES = {"死神VS火影2.6.swf": "bvs26.profile"}
+PRESET_PROFILES = {
+    "死神VS火影2.6.swf": "bvs26.profile",
+    "死神VS火影3.2.swf": "bvs26.profile",
+    "死神VS火影3.3.swf": "bvs26.profile",
+}
 
 
 def prepare_profile(state, movie_name=None):
