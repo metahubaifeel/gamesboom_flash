@@ -59,7 +59,7 @@ RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
 UNIT
-  ln -sf "$STORAGE/.config/system.d/gamesboom-swap.service" "$STORAGE/.config/system.d/multi-user.target.wants/gamesboom-swap.service"
+  ln -sfn ../gamesboom-swap.service "$STORAGE/.config/system.d/multi-user.target.wants/gamesboom-swap.service"
   if [ "$STORAGE" = "/storage" ]; then
     systemctl daemon-reload 2>/dev/null || true
     systemctl start gamesboom-swap.service 2>/dev/null || true
@@ -79,6 +79,7 @@ if [ -L "$CFG" ]; then
 fi
 if grep -q '<name>flash</name>' "$CFG"; then
   python3 "$ROOT/gamesboom_flash/sync_gamelist.py" "$ROOT" 2>/dev/null || true
+  chmod 644 "$ROOT/flash/gamelist.xml" 2>/dev/null || true
   echo "Flash system already present in $CFG; files updated."
   exit 0
 fi
@@ -103,4 +104,5 @@ awk -v cmd="python3 $ROOT/gamesboom_flash/launch.py --rom-root $ROOT %ROM%" -v r
 if [ -w "$CFG" ]; then cp "$TMP" "$CFG"; else sudo cp "$TMP" "$CFG"; fi
 rm -f "$TMP"
 python3 "$ROOT/gamesboom_flash/sync_gamelist.py" "$ROOT" 2>/dev/null || true
+chmod 644 "$ROOT/flash/gamelist.xml" 2>/dev/null || true
 echo "Added top-level Flash system to $CFG (backup: $BACKUP)."

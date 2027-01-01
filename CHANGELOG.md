@@ -3,6 +3,16 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.7] - 2027-01-01
+
+### Fixed
+
+- Offline ROCKNIX installer symlink: `gamesboom-swap.service` want link is
+  now relative (`../gamesboom-swap.service`) so it works after the card moves
+  from `/media/$USER/STORAGE` back to `/storage`; previously an absolute host
+  path broke boot-time swap on the device. Also chmod 0644 generated
+  `flash/gamelist.xml` so non-root readers can inspect it.
+
 ## [0.4.0-alpha.6] - 2027-01-01
 
 ### Fixed

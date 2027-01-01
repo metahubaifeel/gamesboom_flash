@@ -10,7 +10,7 @@
 **One launcher for local Flash (SWF) games on R36S handhelds and Windows / macOS / Linux desktops.**  
 No flashing, no global input remapping, no bundled games; one project provides the top-level handheld Flash entry, the in-game FN menu and the desktop launcher.
 
-[Download 0.4.0-alpha.6](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.6) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.6/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
+[Download 0.4.0-alpha.7](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.7) · [Illustrated manual PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.7/manual.pdf) · [Web manual](docs/manual/index.html) · [Compatibility records](compat/results.json) · [UI design notes](docs/ui.md) · [i18n notes](docs/i18n.md)
 
 ## Project scope
 
