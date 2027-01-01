@@ -344,7 +344,7 @@ def launch(args):
             source = asset_source
         else:
             source = movie.parent
-        seen_lower = set()
+        seen_names = set()
         alias_sources = []
         for item in source.iterdir():
             if item == movie or item.name.startswith("."):
@@ -356,7 +356,7 @@ def launch(args):
             if item.is_symlink() or (item.is_dir() and any(p.is_symlink() for p in item.rglob("*"))):
                 raise UserError("Symlinks are not supported inside a game folder")
             (data / item.name).symlink_to(item)
-            seen_lower.add(item.name.lower())
+            seen_names.add(item.name)
             if (multi or asset_source is not None) and item.is_file():
                 alias_sources.append(item)
         # Linux filesystems are case-sensitive, but many Windows Flash games
@@ -364,12 +364,11 @@ def launch(args):
         # file is lower-case). Provide safe alias links inside the session.
         for item in alias_sources:
             for alias in (item.stem.upper() + item.suffix, item.name.upper()):
-                low = alias.lower()
-                if alias == item.name or low in seen_lower or low in ("movie.swf", "storage", "config.ron"):
+                if alias == item.name or alias in seen_names or alias.lower() in ("movie.swf", "storage", "config.ron"):
                     continue
                 try:
                     (data / alias).symlink_to(item)
-                    seen_lower.add(low)
+                    seen_names.add(alias)
                 except OSError:
                     pass
         (data / "movie.swf").symlink_to(movie)

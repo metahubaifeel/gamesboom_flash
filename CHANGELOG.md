@@ -3,6 +3,17 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.19] - 2027-01-01
+
+### Fixed
+
+- Fixed uppercase asset alias creation in `launch.py`: the previous
+  case-insensitive `seen_lower` check skipped aliases like
+  `ROLE4_SHOVEL_0.swf` because the original lower-case name matched. Now exact
+  names are tracked; both `ROLE4_SHOVEL_0.swf` and `ROLE4_EQUIP_0.swf` aliases
+  are created for 造梦西游, fixing missing hero/equipment and broken combat on
+  ROCKNIX.
+
 ## [0.4.0-alpha.18] - 2027-01-01
 
 ### Fixed
