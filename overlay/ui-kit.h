@@ -5,10 +5,12 @@
 
 static void ui_panel(SDL_Renderer *r,int x,int y,int w,int h,int rad,SDL_Color fill,SDL_Color stroke){
     if(w<1||h<1)return;
+    if(rad>4)rad=4;
     ui_round_rect(r,x,y,w,h,rad,stroke);
     ui_round_rect(r,x+1,y+1,w-2,h-2,rad>1?rad-1:0,fill);
 }
 static void ui_focus_panel(SDL_Renderer *r,int x,int y,int w,int h,int rad,bool selected,bool danger){
+    if(rad>3)rad=3;
     SDL_Color fill=selected?(danger?UI_DANGER_BG:UI_SELECT):UI_SURFACE2;
     SDL_Color stroke=selected?(danger?UI_DANGER:UI_ACCENT):UI_STROKE;
     int bw=selected?2:1;

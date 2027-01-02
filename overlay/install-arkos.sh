@@ -1,11 +1,14 @@
 #!/bin/bash
 # Optional one-time installation for an existing ArkOS/ArkOS4Clone card.
-# Prefer cards prepared with the Flash system already pointing at this launcher.
+# Existing game folders, saves and per-game profiles are never overwritten.
 set -eu
 ROOT=${1:-/roms}
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-mkdir -p "$ROOT/gamesboom_flash"
-cp -a "$SRC/." "$ROOT/gamesboom_flash/"
+DEST="$ROOT/gamesboom_flash"
+mkdir -p "$DEST"
+if [ "$SRC" != "$DEST" ]; then
+  cp -a "$SRC/." "$DEST/"
+fi
 if [ "$ROOT" != "/storage/roms" ]; then
   TMP=$(mktemp)
   cat >"$TMP" <<EOF

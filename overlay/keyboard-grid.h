@@ -53,67 +53,55 @@ static KeyOwners cap_owners(int vk,const int draft[NKEY]){
 }
 static bool fits(TTF_Font *font,const char *s,int units){int w=0;return !TTF_SizeUTF8(font,s,&w,NULL) && w<=ui_px(units);}
 static bool paint_grid(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],int focus){
- int vk=draft[row];
  SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);SDL_RenderClear(r);
- /* top bar */
- bool ok=text(r,f,20,12,UI_TEXT,"Gamesboom");
- ok=ok&&text(r,f,20+tw(f,"Gamesboom")+6,12,UI_ACCENT,"Flash");
- ok=ok&&text(r,small,620-tw(small,I18N("overlay.controls")),17,UI_MUTED,I18N("overlay.controls"));
- ui_round_rect(r,0,56,640,1,0,UI_STROKE);
- char title[160],cur[64];
- snprintf(title,sizeof(title),"%s  →  %s",ui_name(row),label(vk,cur));
- ok=ok&&ui_text_fit(r,f,20,66,590,UI_TEXT,title);
- ui_panel(r,16,104,608,274,16,UI_SURFACE,UI_STROKE);
- int top=114;
+ bool ok=text(r,small,24,17,UI_TEXT2,"GAMESBOOM / FLASH");
+ ok=ok&&text(r,small,616-tw(small,I18N("overlay.controls")),17,UI_MUTED,I18N("overlay.controls"));
+ ui_round_rect(r,24,54,592,1,0,UI_STROKE);
+ /* Show all simultaneous actions, not a single composite value. The focus
+  * outline is distinct from membership, so moving does not look like saving. */
+ char name[80];snprintf(name,sizeof(name),"%s  →",ui_name(row));
+ ok=ok&&text(r,f,24,70,UI_TEXT,name);
+ int x=24+tw(f,name)+16,count=0;
+ for(int v=draft[row];v;v>>=8){
+    char buf[64];const char *lab=label(v&255,buf);int width=tw(small,lab)+18;
+    ui_round_rect(r,x,70,width,31,2,UI_SELECT);
+    ok=ok&&text(r,small,x+9,ui_center_y(70,31,small),UI_ACCENT,lab);
+    x+=width+8;count++;
+ }
+ char capacity[24];snprintf(capacity,sizeof(capacity),"%d / 3",count);
+ ok=ok&&text(r,small,616-tw(small,capacity),77,UI_MUTED,capacity);
+ int top=120;
  for(int i=0;i<NCAPS;i++){
     const Cap *c=caps+i;int x=24+56*c->col,y=top+40*c->row;bool enabled=available(row,c->vk);
 #ifdef NGP_SESSION_MOUSE
     if(c->vk==NATIVE_SYSTEM && !enabled)continue;
 #endif
-    /* Hide rarely used function keys unless this control already uses one;
-     * the picker stays a clean gamepad-to-keyboard reference. */
-    if(c->vk==9 || c->vk==16 || c->vk==17){
-        bool used=false;for(int q=0;q<NKEY;q++)if(((draft[q]&0xff)==c->vk)||(((draft[q]>>8)&0xff)==c->vk)||(((draft[q]>>16)&0xff)==c->vk))used=true;
-        if(!used)continue;
-    }
+    bool member=false;for(int v=draft[row];v;v>>=8)if((v&255)==c->vk)member=true;
+    if(!draft[row] && !c->vk)member=true;
     KeyOwners o=cap_owners(c->vk,draft);int width=c->width*56-4;
-    char lab[64];const char *raw=label(c->vk,lab);
-    const char *lbl=raw;char shortlbl[32];
+    char lab[64];const char *lbl=label(c->vk,lab);
     if(c->vk==MOUSE_LEFT_ACTION)lbl=I18N("overlay.lmb");
     else if(c->vk==MOUSE_RIGHT_ACTION)lbl=I18N("overlay.rmb");
     else if(c->vk==NATIVE_SYSTEM)lbl=I18N("overlay.native");
     else if(c->vk==0)lbl=I18N("overlay.none");
-    (void)shortlbl;
     TTF_Font *kf=(strlen(lbl)<=1)?f:small;
-    if(i==focus){
-        /* Selection border stays within the 36px cell so the 4px gutter and
-         * the key label never touch the frame. */
-        ui_round_rect(r,x,y,width,36,8,UI_ACCENT);
-        ui_round_rect(r,x+2,y+2,width-4,32,6,UI_ACCENT);
-        int lw=tw(kf,lbl);
-        ok=ok&&text(r,kf,x+(width-lw)/2,ui_center_y(y,36,kf),UI_ACCENT_INK,lbl);
-    }else{
-        ui_panel(r,x,y,width,36,8,UI_SURFACE2,UI_STROKE);
-        int lw=tw(kf,lbl);
-        ok=ok&&text(r,kf,x+(width-lw)/2,ui_center_y(y,36,kf),enabled?UI_TEXT:UI_DIM,lbl);
-        if(o.count)ui_disc(r,x+width-6,y+6,2,UI_ACCENT2);
-    }
+    /* White outline: navigation focus. Filled accent + check: assigned. */
+    ui_round_rect(r,x,y,width,36,3,i==focus?UI_TEXT:UI_STROKE);
+    int border=i==focus?2:1;
+    ui_round_rect(r,x+border,y+border,width-2*border,36-2*border,2,member?UI_ACCENT:UI_SURFACE2);
+    ok=ok&&text(r,kf,x+(width-tw(kf,lbl))/2,ui_center_y(y,36,kf),member?UI_ACCENT_INK:enabled?UI_TEXT:UI_DIM,lbl);
+    if(member)text(r,small,x+width-13,y-1,UI_ACCENT_INK,"✓");
+    else if(o.count)ui_disc(r,x+width-6,y+6,2,UI_MUTED);
  }
- char detail[220],vlabel[64];
- KeyOwners here=cap_owners(caps[focus].vk,draft);
+ char detail[220],vlabel[64];KeyOwners here=cap_owners(caps[focus].vk,draft);
  snprintf(detail,sizeof(detail),"%s  ←  %s",label(caps[focus].vk,vlabel),here.count?here.list:I18N("overlay.no_action"));
- ok=ok&&ui_text_fit(r,small,20,390,550,UI_ACCENT,detail);
- ui_round_rect(r,0,430,640,1,0,UI_STROKE);
- const SDL_Color key=UI_ACCENT,lab=UI_TEXT2;
- int x=18;
- const char *a_lab=ui_en?"Add / remove":"添加 / 移除";
- const char *x_lab=ui_en?"Clear":"清空";
- ok=ok&&text(r,small,x,442,key,"A");x+=tw(small,"A")+4;
- ok=ok&&text(r,small,x,442,lab,a_lab);x+=tw(small,a_lab)+11;
- ok=ok&&text(r,small,x,442,key,"X");x+=tw(small,"X")+4;
- ok=ok&&text(r,small,x,442,lab,x_lab);x+=tw(small,x_lab)+11;
- ok=ok&&text(r,small,x,442,key,"B");x+=tw(small,"B")+4;
- ok=ok&&text(r,small,x,442,lab,I18N("overlay.done"));
- if(ok)ui_present(r);
- return ok;
+ ok=ok&&ui_text_fit(r,small,24,392,592,UI_TEXT2,detail);
+ ui_round_rect(r,24,434,592,1,0,UI_STROKE);
+ ok=ok&&text(r,small,24,445,UI_ACCENT,"A");
+ ok=ok&&text(r,small,46,445,UI_TEXT2,TR("添加 / 移除","Add / remove"));
+ ok=ok&&text(r,small,230,445,UI_ACCENT,"X");
+ ok=ok&&text(r,small,252,445,UI_TEXT2,TR("清空","Clear"));
+ ok=ok&&text(r,small,345,445,UI_ACCENT,"B");
+ ok=ok&&text(r,small,367,445,UI_TEXT2,I18N("overlay.done"));
+ if(ok)ui_present(r);return ok;
 }

@@ -1,26 +1,25 @@
-/* Gamesboom Flash overlay design system: Galaxy-inspired cosmic dark palette. */
+/* Native handheld console theme: neutral surfaces, one functional accent. */
 #include <math.h>
 
 #define TR(zh,en) (ui_en ? (en) : (zh))
 
-/* Tokens: deep-space surfaces, violet/cyan/pink accents, soft lavender text. */
-static const SDL_Color UI_BG       = {  8,  7, 22, 255};
-static const SDL_Color UI_SURFACE  = { 19, 18, 42, 255};
-static const SDL_Color UI_SURFACE2 = { 28, 27, 58, 255};
-static const SDL_Color UI_SURFACE3 = { 40, 39, 80, 255};
-static const SDL_Color UI_STROKE   = { 58, 55, 108, 255};
-static const SDL_Color UI_SELECT   = { 44, 35, 94, 255};
-static const SDL_Color UI_TEXT     = {247, 245, 255, 255};
-static const SDL_Color UI_TEXT2    = {201, 197, 235, 255};
-static const SDL_Color UI_MUTED    = {143, 137, 184, 255};
-static const SDL_Color UI_DIM      = { 86, 81, 126, 255};
-static const SDL_Color UI_ACCENT   = {155, 123, 255, 255};
-static const SDL_Color UI_ACCENT2  = { 86, 215, 247, 255};
-static const SDL_Color UI_ACCENT_INK = { 16,  10, 40, 255};
-static const SDL_Color UI_BLUE     = {103, 183, 255, 255};
-static const SDL_Color UI_WARN     = {255, 198, 110, 255};
-static const SDL_Color UI_DANGER   = {255, 107, 154, 255};
-static const SDL_Color UI_DANGER_BG= { 58, 25, 54, 255};
+static const SDL_Color UI_BG       = { 18,  20,  22, 255};
+static const SDL_Color UI_SURFACE  = { 23,  26,  29, 255};
+static const SDL_Color UI_SURFACE2 = { 29,  33,  37, 255};
+static const SDL_Color UI_SURFACE3 = { 43,  48,  52, 255};
+static const SDL_Color UI_STROKE   = { 56,  62,  66, 255};
+static const SDL_Color UI_SELECT   = { 48,  52,  46, 255};
+static const SDL_Color UI_TEXT     = {244, 245, 239, 255};
+static const SDL_Color UI_TEXT2    = {199, 204, 200, 255};
+static const SDL_Color UI_MUTED    = {152, 161, 158, 255};
+static const SDL_Color UI_DIM      = { 94, 102, 100, 255};
+static const SDL_Color UI_ACCENT   = {222, 234, 126, 255};
+static const SDL_Color UI_ACCENT2  = {177, 211, 192, 255};
+static const SDL_Color UI_ACCENT_INK = { 24,  30,  22, 255};
+static const SDL_Color UI_BLUE     = {153, 193, 219, 255};
+static const SDL_Color UI_WARN     = {242, 202, 127, 255};
+static const SDL_Color UI_DANGER   = {248, 145, 129, 255};
+static const SDL_Color UI_DANGER_BG= { 57,  34,  32, 255};
 
 /* Spacing scale (px): 4 / 8 / 12 / 16 / 24 / 32. */
 #define UI_SPACE_4 4

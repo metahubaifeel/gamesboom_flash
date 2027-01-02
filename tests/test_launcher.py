@@ -160,6 +160,24 @@ class Fixture(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn(b"Reserved", r.stderr)
 
+    def test_rocknix_offline_installer_uses_device_rom_paths(self):
+        storage = self.tmp / "STORAGE"
+        cfg = storage / ".config/emulationstation/es_systems.cfg"
+        cfg.parent.mkdir(parents=True)
+        (storage / "games-internal/roms").mkdir(parents=True)
+        cfg.write_text("<systemList>\n<system><name>nes</name></system>\n</systemList>\n")
+        package_root = self.tmp / "pkg"
+        shutil.copytree(ROOT / "overlay", package_root)
+        shutil.copy2(ROOT / "prebuilt/quick-menu.so", package_root / "quick-menu.so")
+        env = dict(os.environ, ROCKNIX_STORAGE_ROOT=str(storage))
+        subprocess.run(["bash", str(package_root / "install-rocknix.sh")],
+                       env=env, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        text = cfg.read_text()
+        self.assertIn("<path>/storage/roms/flash/</path>", text)
+        self.assertIn("--rom-root /storage/roms", text)
+        self.assertNotIn(str(storage), text)
+        self.assertTrue((storage / "games-internal/roms/gamesboom_flash/quick-menu.so").is_file())
+
     def test_archive_determinism_and_manifest(self):
         for target in ("arkos", "arkos4clone", "rocknix-r36s", "linux", "windows", "macos", "source"):
             a = package(target, self.tmp / "a")

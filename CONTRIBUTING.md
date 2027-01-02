@@ -5,7 +5,6 @@ Start in this repository only. No ROM collections, user profiles, firmware image
 From the repository root, on a Linux development machine:
 
     python3 tools/validate.py
-    python3 tools/validate.py
     python3 -m unittest discover -s tests -v
     python3 tools/pack.py --out dist/a
     python3 tools/pack.py --out dist/b

@@ -3,10 +3,45 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.21] - 2027-01-02
+
+### Changed
+
+- Replaced the decorative alpha.20 menu refresh with a console-style
+  interaction redesign: three home groups (Game / Controls / Device), an
+  expanding focused row with a contextual preview, and L1/R1 group switching
+  that remembers focus. The 11-item flat list is gone.
+- Mouse pointer source is now a four-row selector with a stick/D-pad sketch;
+  pointer speed remains on the same page. Unified controls list shows all
+  three simultaneous actions per control; keyboard editor marks assigned keys
+  with fill + check, separate from navigation focus.
+- Removed the blocking whole-page fade/zoom compositor. Home focus expansion is
+  event-driven, interruptible, and respects reduced motion.
+
+### Fixed
+
+- Default profile now seeds physical A as `J + mouse_left` when
+  `NGP_FREE_KEYS` + `NGP_SESSION_MOUSE` are enabled, matching the documented
+  default without altering intentional per-game profiles.
+- Fixed reading `#pointer_speed=NN` from a saved profile (wrong comment-prefix
+  length skipped the setting).
+- Made `install-rocknix.sh` write `/storage/roms` paths into ES entries even
+  when installing offline from a mounted card, and made the swap service avoid
+  re-running `mkswap` on an already active swap file.
+- `install-arkos.sh` no longer attempts to copy the installed directory onto
+  itself.
+
+### Documentation
+
+- README, README.en, AGENT.md, UI notes, evidence and manual refreshed around
+  the console UI; added real ROCKNIX compositor captures and the new manual PDF.
+- Release archives now include the verified alpha.21 package set and hashes.
+
 ## [0.4.0-alpha.20] - 2027-01-01
 
 ### Changed
 
+- Superseded on the handheld overlay by alpha.21; kept here for release history.
 - Galaxy-inspired UI/UX refresh (based on Uiverse Galaxy visual language):
   cosmic deep-space background with violet/pink/cyan glow, glassy dark cards,
   violet accent palette, rounded pill footer hints, refreshed brand mark and

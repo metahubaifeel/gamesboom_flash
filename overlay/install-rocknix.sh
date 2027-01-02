@@ -16,6 +16,11 @@ ROOT=${1:-${ROCKNIX_ROM_ROOT:-$STORAGE/roms}}
 if [ -d "$STORAGE/games-internal/roms" ]; then
   ROOT="$STORAGE/games-internal/roms"
 fi
+# ES runs on the device. Never persist a desktop mount path from an offline card.
+ES_ROOT=/storage/roms
+if [ "$STORAGE" = "/storage" ]; then
+  ES_ROOT="$ROOT"
+fi
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 mkdir -p "$ROOT/gamesboom_flash" "$ROOT/ports" "$ROOT/flash"
 cp -a "$SRC/." "$ROOT/gamesboom_flash/"
@@ -71,7 +76,7 @@ After=local-fs.target
 Before=essway.service
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c "test -f /storage/swapfile || fallocate -l 2G /storage/swapfile; chmod 600 /storage/swapfile; mkswap /storage/swapfile >/dev/null; swapon -p 10 /storage/swapfile; echo 80 > /proc/sys/vm/swappiness"
+ExecStart=/bin/sh -c 'f=/storage/swapfile; test -f "$f" || fallocate -l 2G "$f"; chmod 600 "$f"; if ! swapon --show=NAME --noheadings 2>/dev/null | grep -qxF "$f"; then mkswap "$f" >/dev/null; swapon -p 10 "$f"; fi; echo 80 > /proc/sys/vm/swappiness'
 RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
@@ -101,7 +106,7 @@ if grep -q '<name>flash</name>' "$CFG"; then
   exit 0
 fi
 TMP=$(mktemp)
-awk -v cmd="python3 $ROOT/gamesboom_flash/launch.py --rom-root $ROOT %ROM%" -v root="$ROOT" '
+awk -v cmd="python3 $ES_ROOT/gamesboom_flash/launch.py --rom-root $ES_ROOT %ROM%" -v root="$ES_ROOT" '
   /<\/systemList>/ && !done {
     print "\t<system>";
     print "\t\t<name>flash</name>";

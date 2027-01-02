@@ -81,8 +81,7 @@ SDL_AudioDeviceID SDL_OpenAudioDevice(const char *dev,int capture,const SDL_Audi
 #ifdef NGP_SESSION_MOUSE
 #include "session-mouse.h"
 #include "menu-stick.h"
-#define HOME_ROWS 11
-enum { HOME_BIND=0, HOME_STICK=1, HOME_POINTER=2, HOME_BRIGHT=3, HOME_VOLUME=4, HOME_BACKUP=5, HOME_RESTORE=6, HOME_LANG=7, HOME_SAVE=8, HOME_RESUME=9, HOME_EXIT=10 };
+#include "console-navigation.h"
 /* Panel backlight: discover the actual /sys/class/backlight device. ArkOS,
  * ArkOS4Clone and ROCKNIX use different names/maxima; no root is needed when
  * udev makes the brightness node group-writable, otherwise the menu reports unavailable. */
@@ -709,104 +708,36 @@ static void ui_disc(SDL_Renderer *r,int cx,int cy,int rad,SDL_Color col){
 static int ui_picked;
 static SDL_Texture *menu_bg;
 static TTF_Font *ui_large;
-static bool ui_offscreen;
-static SDL_Texture *ui_frame_last, *ui_frame_work;
-static int ui_frame_w, ui_frame_h;
-static SDL_Rect ui_view_rect;
-static bool ui_view_set;
-static bool ui_frame_have;
 static void ui_present(SDL_Renderer *r){
-    if(!ui_offscreen)SDL_RenderPresent(r);
-}
-static SDL_Texture *cosmic_tex;
-static SDL_Renderer *cosmic_r;
-static void clear_cosmic_texture(void){
-    if(cosmic_tex){SDL_DestroyTexture(cosmic_tex);cosmic_tex=NULL;}
-    cosmic_r=NULL;
-}
-static void cosmic_background(SDL_Renderer *r){
-    if(cosmic_tex && cosmic_r==r){
-        SDL_RenderCopy(r,cosmic_tex,NULL,NULL);
-        return;
-    }
-    if(cosmic_tex){SDL_DestroyTexture(cosmic_tex);cosmic_tex=NULL;cosmic_r=NULL;}
-    enum { CW=96, CH=72 };
-    static Uint32 buf[CW*CH];
-    for(int y=0;y<CH;y++)for(int x=0;x<CW;x++){
-        float fx=(float)x/(CW-1), fy=(float)y/(CH-1);
-        float base_r=8.f+7.f*fx, base_g=7.f+4.f*fy, base_b=22.f+18.f*fy;
-        float g1=expf(-((fx-.10f)*(fx-.10f)+(fy-.08f)*(fy-.08f))/.055f);
-        float g2=expf(-((fx-.93f)*(fx-.93f)+(fy-.92f)*(fy-.92f))/.070f);
-        float g3=expf(-((fx-.76f)*(fx-.76f)+(fy-.10f)*(fy-.10f))/.085f);
-        float R=base_r+139.f*g1*.42f+236.f*g2*.28f+56.f*g3*.20f;
-        float G=base_g+92.f*g1*.42f+72.f*g2*.28f+189.f*g3*.20f;
-        float B=base_b+246.f*g1*.42f+153.f*g2*.28f+248.f*g3*.20f;
-        int ri=(int)(R<0?0:R>255?255:R), gi=(int)(G<0?0:G>255?255:G), bi=(int)(B<0?0:B>255?255:B);
-        buf[y*CW+x]=(255u<<24)|((Uint32)ri<<16)|((Uint32)gi<<8)|(Uint32)bi;
-    }
-    cosmic_tex=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_STATIC,CW,CH);
-    if(cosmic_tex){
-        SDL_UpdateTexture(cosmic_tex,NULL,buf,CW*sizeof(Uint32));
-        SDL_SetTextureBlendMode(cosmic_tex,SDL_BLENDMODE_NONE);
-        cosmic_r=r;
-        SDL_RenderCopy(r,cosmic_tex,NULL,NULL);
-    }else{
-        SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);
-        SDL_RenderClear(r);
-    }
+    SDL_RenderPresent(r);
 }
 static void draw_backdrop(SDL_Renderer *r){
     ui_alpha=255;
-    if(thumb_valid){
-        if(!menu_bg){
-            SDL_Surface *surf=SDL_CreateRGBSurfaceWithFormatFrom(thumb_rgb,THUMB_W,THUMB_H,24,THUMB_W*3,SDL_PIXELFORMAT_RGB24);
-            if(surf){menu_bg=SDL_CreateTextureFromSurface(r,surf);SDL_FreeSurface(surf);
-                if(menu_bg)SDL_SetTextureColorMod(menu_bg,112,120,132);}
-        }
-        if(menu_bg){
-            SDL_Rect dst={0,0,ui_px(640),ui_px(480)};
-            SDL_RenderCopy(r,menu_bg,NULL,&dst);
-            SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_BLEND);
-            ui_alpha=255;ink(r,10,7,24,190);SDL_Rect scrim={0,0,ui_px(640),ui_px(480)};SDL_RenderFillRect(r,&scrim);
-            SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);
-            return;
-        }
+    if(thumb_valid && !menu_bg){
+        SDL_Surface *surf=SDL_CreateRGBSurfaceWithFormatFrom(thumb_rgb,THUMB_W,THUMB_H,24,THUMB_W*3,SDL_PIXELFORMAT_RGB24);
+        if(surf){menu_bg=SDL_CreateTextureFromSurface(r,surf);SDL_FreeSurface(surf);}
     }
-    cosmic_background(r);
+    SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);
+    SDL_RenderClear(r);
 }
 
 static void paint_footer(SDL_Renderer *r,TTF_Font *small,const char *const keys[],const char *const labs[],int n){
-    ui_round_rect(r,18,432,604,1,0,UI_STROKE);
-    int x=18,y=437;
+    ui_round_rect(r,24,434,592,1,0,UI_STROKE);
+    int x=24;
     for(int i=0;i<n;i++){
-        const char *k=keys[i]?keys[i]:"", *l=labs[i]?labs[i]:"";
-        int kw=*k?tw(small,k)+12:0;
-        int lw=*l?tw(small,l):0;
-        int total=(kw?kw+6:0)+lw;
-        if(x+total>626)break;
-        if(kw){
-            ui_round_rect(r,x,y,kw,20,10,UI_SURFACE2);
-            text(r,small,x+6,ui_center_y(y,20,small),UI_ACCENT,k);
-            x+=kw+6;
-        }
-        if(*l){text(r,small,x,ui_center_y(y,20,small),UI_TEXT2,l);x+=lw;}
-        x+=12;
+        const char *k=keys[i]?keys[i]:"",*l=labs[i]?labs[i]:"";
+        int width=tw(small,k)+8+tw(small,l);
+        if(x+width>616)break;
+        text(r,small,x,445,UI_ACCENT,k);x+=tw(small,k)+8;
+        text(r,small,x,445,UI_TEXT2,l);x+=tw(small,l)+24;
     }
 }
 static bool paint_topbar(SDL_Renderer *r,TTF_Font *f,TTF_Font *small){
-    draw_backdrop(r);
-    ui_round_rect(r,20,12,30,30,10,UI_ACCENT);
-    ui_round_rect(r,24,16,22,22,7,UI_SELECT);
-    bool ok=text(r,f,20+(30-tw(f,"G"))/2,12,UI_TEXT,"G");
-    ok=ok&&text(r,f,60,12,UI_TEXT,"Gamesboom");
-    ok=ok&&text(r,f,60+tw(f,"Gamesboom")+6,12,UI_ACCENT2,"Flash");
-    char game[80];ui_shorten(game_title(),game,sizeof(game),ui_en?18:12);
-    int gw=tw(small,game)+24;
-    if(gw>240)gw=240;
-    int gx=620-gw;
-    ui_panel(r,gx,12,gw,30,15,UI_SURFACE2,UI_STROKE);
-    ok=ok&&ui_text_fit(r,small,gx+12,ui_center_y(12,30,small),gw-20,UI_TEXT2,game);
-    ui_round_rect(r,18,56,604,1,0,UI_STROKE);
+    (void)f;draw_backdrop(r);
+    bool ok=text(r,small,24,17,UI_TEXT2,"GAMESBOOM / FLASH");
+    char game[96];ui_shorten(game_title(),game,sizeof(game),ui_en?24:16);
+    ok=ok&&ui_text_fit(r,small,350,17,266,UI_MUTED,game);
+    ui_round_rect(r,24,54,592,1,0,UI_STROKE);
     return ok;
 }
 static bool paint_heading(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const char *title,const char *sub){
@@ -857,122 +788,15 @@ static bool paint_stick_axis(SDL_Renderer *r,TTF_Font *small,int cx,int cy,int r
     ok=ok&&text(r,small,cx-tw(small,v)/2,cy+rad+8,UI_TEXT2,v);
     return ok;
 }
+#include "console-ui.h"
 static bool paint_home_deck(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
-    (void)status;
-    if(!paint_topbar(r,f,small))return false;
-    bool ok=true;
-    ui_panel(r,16,62,608,330,16,UI_SURFACE,UI_STROKE);
-    for(int i=0;i<HOME_ROWS;i++){
-        int ry=70+29*i;
-        bool sel=i==row;
-        if(sel){
-            ui_focus_panel(r,22,ry,596,27,8,true,false);
-            ui_round_rect(r,28,ry+5,4,17,2,UI_ACCENT);
-        }else if(i>0&&i-1!=row)ui_round_rect(r,54,ry-1,556,1,0,UI_SURFACE2);
-        SDL_Color ic=sel?UI_ACCENT_INK:UI_ACCENT2;
-        SDL_Color tx=sel?UI_TEXT:UI_TEXT2;
-        ui_round_rect(r,30,ry+1,24,24,8,sel?UI_ACCENT:UI_SURFACE3);
-        SDL_SetRenderDrawColor(r,ic.r,ic.g,ic.b,255);
-        icon(r,home_icon(i),34,ry+5,16);
-        char val[48]="";bool hasval=true;
-        if(i==HOME_BIND||i==HOME_STICK)hasval=false;
-        else if(i==HOME_POINTER){
-            snprintf(val,sizeof(val),"%s",I18N((const char *[]){"overlay.pointer_short_none","overlay.pointer_short_left","overlay.pointer_short_right","overlay.pointer_short_dpad"}[draft_src&3]));
-        }
-        else if(i==HOME_BRIGHT){if(brightness>=0)snprintf(val,sizeof(val),"%d%%",brightness*100/bright_max);else snprintf(val,sizeof(val),"%s",I18N("overlay.off"));}
-        else if(i==HOME_VOLUME){if(volume>=0)snprintf(val,sizeof(val),"%d%%",volume);else snprintf(val,sizeof(val),"%s",I18N("overlay.off"));}
-        else if(i==HOME_RESTORE&&restore_pending())snprintf(val,sizeof(val),"%s",I18N("overlay.queued"));
-        else if(i==HOME_SAVE&&dirty_layout(draft))snprintf(val,sizeof(val),"%s",I18N("overlay.unsaved"));
-        else if(i==HOME_RESUME&&dirty_layout(draft))snprintf(val,sizeof(val),"%s",I18N("overlay.discard"));
-        else if(i==HOME_LANG)snprintf(val,sizeof(val),"%s",I18N("overlay.en"));
-        else if(i==HOME_EXIT)snprintf(val,sizeof(val),"%s",I18N("overlay.es"));
-        else hasval=false;
-        int vw=hasval?tw(small,val)+18:0;
-        int maxw=588-vw-8;
-        ok=ok&&ui_text_fit(r,f,64,ry+1,maxw,tx,home_nav(i));
-        if(!hasval)ok=ok&&text(r,small,606-tw(small,"›"),ry+7,sel?UI_ACCENT:UI_DIM,"›");
-        else if(vw>0){
-            char shortv[32];ui_shorten(val,shortv,sizeof(shortv),ui_en?9:5);
-            ok=ok&&text(r,small,606-tw(small,shortv),ry+7,sel?UI_ACCENT:UI_MUTED,shortv);
-            ok=ok&&text(r,small,606-tw(small,shortv)-14,ry+7,UI_DIM,"›");
-        }
-    }
-    const char *keys[]={"A","B","FN"};const char *labs[]={I18N("overlay.select"),I18N("overlay.resume_2"),I18N("overlay.close")};
-    paint_footer(r,small,keys,labs,3);
-    if(ok)ui_present(r);
-    return ok;
+    return console_home(r,f,small,row,draft,status);
 }
 static bool paint_bindings(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
-    (void)status;
-    bool ok=paint_topbar(r,f,small);
-    ok=ok&&paint_heading(r,f,small,I18N("overlay.controls"),"");
-    ui_panel(r,16,104,400,286,16,UI_SURFACE,UI_STROKE);
-    int visible=8,first=row>=visible?row-(visible-1):0;
-    for(int k=0;k<visible;k++){
-        int i=first+k;if(i>=NKEY)break;
-        int ry=112+k*34;
-        bool sel=i==row;
-        if(sel)ui_focus_panel(r,22,ry,388,30,9,true,false);
-        else if(k>0)ui_round_rect(r,38,ry-2,356,1,0,UI_SURFACE2);
-        ok=ok&&ui_text_fit(r,f,34,ry+2,124,sel?UI_TEXT:UI_TEXT2,ui_name(i));
-        char buf[64];const char *v=label(draft[i],buf);
-        if(i<SELECT_ROW&&(turbo_draft&(1u<<i))){
-            const char *tag=(turbo_draft&(1u<<(i+SELECT_ROW)))?I18N("overlay.latch"):I18N("overlay.hold");
-            ok=ok&&text(r,small,164,ry+7,UI_ACCENT2,tag);
-        }
-#ifdef NGP_SESSION_MOUSE
-        if(pointer_owns_row(i,draft_src))ok=ok&&text(r,small,164,ry+7,UI_MUTED,I18N("overlay.pointer"));
-#endif
-        char vv[64];ui_shorten(v,vv,sizeof(vv),ui_en?14:8);
-        ok=ok&&text(r,small,402-tw(small,vv)-8,ry+7,UI_ACCENT, vv);
-    }
-    ui_panel(r,428,104,196,286,16,UI_SURFACE,UI_STROKE);
-    ok=ok&&text(r,small,446,116,UI_ACCENT2,I18N("overlay.selected"));
-    ok=ok&&ui_text_fit(r,f,446,136,160,UI_TEXT,ui_name(row));
-    char cur[64];const char *lab=label(draft[row],cur);
-    char piece[64];ui_shorten(lab,piece,sizeof(piece),ui_en?12:6);
-    ok=ok&&ui_keycap(r,f,446,172,160,38,piece,false);
-#ifdef NGP_SESSION_MOUSE
-    if(row<SELECT_ROW){
-        const char *tm=!(turbo_draft&(1u<<row))?I18N("overlay.off_2"):(turbo_draft&(1u<<(row+SELECT_ROW)))?I18N("overlay.latch_2"):I18N("overlay.hold");
-        ok=ok&&text(r,small,446,232,UI_MUTED,I18N("overlay.turbo"));
-        ok=ok&&ui_text_fit(r,small,512,232,96,UI_ACCENT2,tm);
-    }
-#endif
-    const char *keys[]={"A","Y","X","B"};const char *labs[]={I18N("overlay.edit"),I18N("overlay.turbo_2"),I18N("overlay.defaults"),I18N("overlay.back")};
-    paint_footer(r,small,keys,labs,4);
-    if(ok)ui_present(r);
-    return ok;
+    return console_bindings(r,f,small,row,draft,status);
 }
 static bool paint_pointer(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int row,const int draft[NKEY],const char *status){
-    (void)draft;
-    bool ok=paint_topbar(r,f,small);
-    ok=ok&&paint_heading(r,f,small,I18N("overlay.mouse_pointer"),ui_en?"Choose pointer input":"选择指针输入");
-    for(int i=0;i<4;i++){
-        int x=i%2?328:16,y=i<2?124:246;
-        bool sel=i==row;
-        ui_focus_panel(r,x,y,296,110,16,sel,false);
-        ui_round_rect(r,x+16,y+16,34,34,11,UI_SURFACE3);
-        SDL_SetRenderDrawColor(r,sel?UI_ACCENT.r:UI_MUTED.r,sel?UI_ACCENT.g:UI_MUTED.g,sel?UI_ACCENT.b:UI_MUTED.b,255);
-        icon(r,1,x+25,y+25,16);
-        ok=ok&&ui_text_fit(r,f,x+62,y+16,196,UI_TEXT,ui_source_name(i));
-        ok=ok&&ui_text_fit(r,small,x+16,y+62,260,sel?UI_TEXT2:UI_MUTED,ui_source_desc(i));
-        int rx=x+264,ry=y+25;
-        ui_disc(r,rx,ry,8,sel?UI_ACCENT:UI_STROKE);
-        ui_disc(r,rx,ry,6,sel?UI_SELECT:UI_SURFACE);
-        if(sel)ui_disc(r,rx,ry,4,UI_ACCENT);
-        if(i==mouse_src)ok=ok&&ui_pill(r,small,x+16,y+80,20,I18N("overlay.active_2"),UI_SURFACE3,UI_ACCENT2);
-    }
-    ui_panel(r,16,366,608,52,14,UI_SURFACE,UI_STROKE);
-    ok=ok&&text(r,f,36,381,UI_TEXT,ui_en?"Pointer speed":"指针速度");
-    char pv[24];snprintf(pv,sizeof(pv),"%d%%",(int)(pointer_speed*100.0f+0.5f));
-    ok=ok&&text(r,f,594-tw(f,pv),381,UI_ACCENT,pv);
-    ui_progress(r,250,392,254,6,(int)((pointer_speed-0.50f)/2.50f*100.0f+0.5f),UI_ACCENT);
-    const char *keys[]={"A","B","L1/R1","FN"};
-    const char *labs[]={I18N("overlay.select_2"),I18N("overlay.back"),ui_en?"Speed":"速度",I18N("overlay.close")};
-    paint_footer(r,small,keys,labs,4);
-    if(ok)ui_present(r);
-    return ok;
+    return console_pointer(r,f,small,row,draft,status);
 }
 static bool paint_stick_test(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,const char *status){
     bool ok=paint_topbar(r,f,small);
@@ -1131,79 +955,14 @@ static bool paint_page_only(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Pag
 #endif
 }
 
-static void ui_frame_cleanup(void){
-    if(ui_frame_last){SDL_DestroyTexture(ui_frame_last);ui_frame_last=NULL;}
-    if(ui_frame_work){SDL_DestroyTexture(ui_frame_work);ui_frame_work=NULL;}
-    ui_frame_w=ui_frame_h=0;ui_frame_have=false;ui_offscreen=false;
-}
-static bool ui_render_page_tex(SDL_Renderer *r,SDL_Texture *tex,TTF_Font *f,TTF_Font *small,enum Page page,int row,const int draft[NKEY],const char *status){
-    SDL_Rect saved;SDL_RenderGetViewport(r,&saved);
-    if(SDL_SetRenderTarget(r,tex)!=0)return false;
-    SDL_Rect view=ui_view_set?ui_view_rect:(SDL_Rect){0,0,ui_frame_w,ui_frame_h};
-    SDL_RenderSetViewport(r,&view);
-    SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);
-    SDL_RenderClear(r);
-    ui_offscreen=true;
-    bool ok=paint_page_only(r,f,small,page,row,draft,status);
-    ui_offscreen=false;
-    SDL_SetRenderTarget(r,NULL);
-    SDL_RenderSetViewport(r,&saved);
-    return ok;
-}
-static void ui_blit_frame(SDL_Renderer *r,SDL_Texture *tex,int ow,int oh,float alpha,float scale,float dy){
-    if(!tex||alpha<=0.001f)return;
-    int w=(int)(ow*scale+0.5f),h=(int)(oh*scale+0.5f);
-    SDL_Rect dst={(ow-w)/2,(oh-h)/2+(int)(dy*ui_density+(dy<0?-0.5f:0.5f)),w,h};
-    SDL_SetTextureBlendMode(tex,SDL_BLENDMODE_BLEND);
-    SDL_SetTextureAlphaMod(tex,(Uint8)(alpha*255.0f+0.5f));
-    SDL_RenderCopy(r,tex,NULL,&dst);
-}
+/* Page changes must not stall SDL event polling. Focus expansion is drawn
+ * by the modal idle loop and can be interrupted by the next input. */
 static bool show_page(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,enum Page page,int row,const int draft[NKEY],const char *status,bool anim){
-    if(!anim || motion_reduced())return paint_page_only(r,f,small,page,row,draft,status);
-    int ow=0,oh=0;
-    if(SDL_GetRendererOutputSize(r,&ow,&oh)!=0||ow<1||oh<1)
-        return paint_page_only(r,f,small,page,row,draft,status);
-    if(!ui_frame_last||!ui_frame_work||ui_frame_w!=ow||ui_frame_h!=oh){
-        ui_frame_cleanup();
-        ui_frame_last=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_TARGET,ow,oh);
-        ui_frame_work=SDL_CreateTexture(r,SDL_PIXELFORMAT_ARGB8888,SDL_TEXTUREACCESS_TARGET,ow,oh);
-        ui_frame_w=ow;ui_frame_h=oh;
-    }
-    if(!ui_frame_last||!ui_frame_work)
-        return paint_page_only(r,f,small,page,row,draft,status);
-    /* First page: render once and present. Later page changes render the new
-     * page offscreen and composite last -> new with transform + opacity only. */
-    if(!ui_frame_have){
-        bool ok=ui_render_page_tex(r,ui_frame_work,f,small,page,row,draft,status);
-        if(!ok){ui_offscreen=false;return false;}
-        SDL_RenderSetViewport(r,NULL);
-        SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);SDL_RenderClear(r);
-        ui_blit_frame(r,ui_frame_work,ow,oh,1.0f,1.0f,0.0f);
-        SDL_RenderPresent(r);
-        SDL_Texture *tmp=ui_frame_last;ui_frame_last=ui_frame_work;ui_frame_work=tmp;
-        ui_frame_have=true;
-        if(ui_view_set)SDL_RenderSetViewport(r,&ui_view_rect);
-        return true;
-    }
-    if(!ui_render_page_tex(r,ui_frame_work,f,small,page,row,draft,status))return false;
-    Uint32 start=SDL_GetTicks();
-    for(;;){
-        Uint32 now=SDL_GetTicks();
-        float t=(float)(now-start)/(float)MOTION_NORMAL_MS;
-        if(t>1.0f)t=1.0f;
-        float e=motion_ease_emphasized(t);
-        SDL_RenderSetViewport(r,NULL);
-        SDL_SetRenderDrawColor(r,UI_BG.r,UI_BG.g,UI_BG.b,255);SDL_RenderClear(r);
-        /* Symmetric exit + enter: transform/opacity only, no layout reflow. */
-        ui_blit_frame(r,ui_frame_last,ow,oh,1.0f-e,1.0f-0.02f*e,-8.0f*e);
-        ui_blit_frame(r,ui_frame_work,ow,oh,e,0.98f+0.02f*e,16.0f*(1.0f-e));
-        SDL_RenderPresent(r);
-        if(t>=1.0f)break;
-        SDL_Delay(16);
-    }
-    SDL_Texture *tmp=ui_frame_last;ui_frame_last=ui_frame_work;ui_frame_work=tmp;
-    if(ui_view_set)SDL_RenderSetViewport(r,&ui_view_rect);
-    return true;
+    (void)anim;
+#ifdef NGP_SESSION_MOUSE
+    if(page!=HOME)console_reset();
+#endif
+    return paint_page_only(r,f,small,page,row,draft,status);
 }
 
 /* A player-owned button that was held at menu entry may be released inside
@@ -1305,6 +1064,9 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
     bool ttf=false,paused=false;int forward=0,row=0,picked=0,draft[NKEY];
     char action_notice[192]; /* lives through the next paint, unlike a block-local msg */
     enum Page page=HOME,last_page=HOME;
+#ifdef NGP_SESSION_MOUSE
+    row=HOME_RESUME;int home_remembered[3]={0};console_reset();
+#endif
 #ifdef NGP_FREE_KEYS
     int focus=0;
 #endif
@@ -1340,7 +1102,6 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
     }
     ui_density=width/640.f < height/480.f ? width/640.f : height/480.f;
     SDL_Rect view={(width-ui_px(640))/2,(height-ui_px(480))/2,ui_px(640),ui_px(480)};
-    ui_view_rect=view;ui_view_set=true;
     fprintf(stderr,"[quick-menu] drawable=%dx%d font=%d\n",width,height,ui_px(22));
     menu_bg=NULL;text_cache_clear();
     if(SDL_RenderSetViewport(r,&view)!=0 || !(ttf=(TTF_Init()==0)) ||
@@ -1410,7 +1171,11 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
         if(!got || (left_event(&e) && e.caxis.which==joy)){
             if(got)track_left(&e);
             int pulse=nav_pulse(&nav,SDL_GetTicks());
-            if(pulse<0){if(!got)SDL_Delay(8);continue;}
+            if(pulse<0){
+                if(page==HOME && console_frame_due(SDL_GetTicks()))
+                    paint_page_only(r,font,small,HOME,row,draft,dirty_layout(draft)?I18N("overlay.unsaved_changes_save_to_apply"):I18N("overlay.active_layout"));
+                if(!got)SDL_Delay(8);continue;
+            }
             SDL_zero(e);e.type=SDL_CONTROLLERBUTTONDOWN;e.cbutton.which=joy;e.cbutton.button=(Uint8)pulse;stick=true;
         }
 #else
@@ -1472,6 +1237,12 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                 }
             }else
 #endif
+#ifdef NGP_SESSION_MOUSE
+            if(page==HOME && (b==slots[4] || b==slots[5]))row=console_tab(row,b==slots[5]?1:-1,home_remembered);
+            else if(page==HOME && b==SDL_CONTROLLER_BUTTON_DPAD_UP)row=console_move(row,-1);
+            else if(page==HOME && b==SDL_CONTROLLER_BUTTON_DPAD_DOWN)row=console_move(row,1);
+            else
+#endif
             if(b==SDL_CONTROLLER_BUTTON_DPAD_UP)row=(row+rows-1)%rows;
             else if(b==SDL_CONTROLLER_BUTTON_DPAD_DOWN)row=(row+1)%rows;
             else if(page==POINTER_SOURCE && b==SDL_CONTROLLER_BUTTON_DPAD_LEFT)pointer_speed=clampf(pointer_speed-0.10f,0.50f,3.00f);
@@ -1495,7 +1266,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
             }
             else if(page==HOME && row==HOME_LANG &&
                     (b==SDL_CONTROLLER_BUTTON_DPAD_LEFT || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)){
-                ui_en=!ui_en;snprintf(action_notice,sizeof(action_notice),I18N("overlay.language_english"));notice=action_notice;
+                ui_en=!ui_en;snprintf(action_notice,sizeof(action_notice),"%s",I18N("overlay.language_english"));notice=action_notice;
             }
 #endif
 #ifdef NGP_FREE_KEYS
@@ -1544,7 +1315,7 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                     notice=I18N("overlay.save_failed_changes_not_applied");
                 }
                 else if(row==HOME_LANG){
-                    ui_en=!ui_en;snprintf(action_notice,sizeof(action_notice),I18N("overlay.language_english"));notice=action_notice;
+                    ui_en=!ui_en;snprintf(action_notice,sizeof(action_notice),"%s",I18N("overlay.language_english"));notice=action_notice;
                 }
                 else if(row==HOME_BRIGHT){
                     notice=I18N("overlay.left_right_adjusts_brightness_live");
@@ -1602,9 +1373,7 @@ done:
     if(font)TTF_CloseFont(font);
     if(ttf)TTF_Quit();
     clear_snapshot_texture(); /* SDL_DestroyRenderer also frees textures: don't keep dangling handles */
-    clear_cosmic_texture();
-    ui_frame_cleanup();
-    ui_view_set=false;
+    console_reset();
     if(menu_bg){SDL_DestroyTexture(menu_bg);menu_bg=NULL;}
     if(r)SDL_DestroyRenderer(r);
     if(SDL_GL_MakeCurrent(w,game)<0){fprintf(stderr,"[quick-menu] restore GL failed: %s\n",SDL_GetError());out->type=SDL_QUIT;forward=1;}

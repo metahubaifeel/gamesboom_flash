@@ -1,188 +1,151 @@
-# Gamesboom Flash · gamesboom_flash
+<p align="center">
+  <img src="docs/images/gamesboom-banner.png" alt="Gamesboom Flash — 把 Flash 小游戏重新装进口袋" width="100%">
+</p>
 
-[![Release](https://img.shields.io/github/v/release/metahubaifeel/gamesboom_flash?include_prereleases&label=release)](https://github.com/metahubaifeel/gamesboom_flash/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-5ee7c3)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-R36S%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux-5ee7c3)](#安装方法)
-[![i18n](https://img.shields.io/badge/i18n-zh--CN%20%7C%20en--US-5ee7c3)](docs/i18n.md)
+<p align="center">
+  <a href="https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21"><img alt="Release" src="https://img.shields.io/badge/release-0.4.0--alpha.21-deea7e"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-68756c"></a>
+  <a href="compat/results.json"><img alt="Compatibility" src="https://img.shields.io/badge/compatibility-alpha%20testers%20wanted-deea7e"></a>
+  <a href="https://github.com/metahubaifeel/gamesboom_flash/issues"><img alt="Issues" src="https://img.shields.io/badge/issues-welcome-68756c"></a>
+</p>
 
-简体中文 | [English](README.en.md)
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
 
-**在 R36S 掌机和 Windows / macOS / Linux 电脑上运行本地 Flash（SWF）游戏的统一启动器。**  
-不刷机，不改系统全局输入，不捆绑游戏；一个项目同时提供掌机顶层 Flash 入口、游戏内 FN 菜单和桌面启动器。
+**Gamesboom Flash（机机爆）** 是一个给开源掌机准备的 **Flash（SWF）游戏启动器**。它不重写 Flash 播放器，也不修改系统全局键位；它把 Ruffle Handheld、EmulationStation 和每个游戏的独立配置连在一起，让你把手里合法拥有的 SWF 小游戏重新装进掌机。
 
-[下载 0.4.0-alpha.8](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.9) · [图文手册 PDF](https://github.com/metahubaifeel/gamesboom_flash/releases/download/v0.4.0-alpha.9/manual.pdf) · [网页手册](docs/manual/index.html) · [兼容性记录](compat/results.json) · [UI 设计说明](docs/ui.md) · [多语言说明](docs/i18n.md)
+> 不附带游戏、ROM、存档或 BIOS。项目当前为 **测试版（alpha）**，欢迎带上机型和现象来一起修。
 
-## 项目定位
+## 它解决了什么
 
-- 掌机：EmulationStation 顶层 **Gamesboom Flash** 分类启动游戏；游戏内 **FN / Guide** 打开控制台风格菜单，管理按键映射、连发、鼠标指针、摇杆死区/曲线、亮度、音量、文件备份与可靠退出。
-- 桌面：纯 Python 标准库启动器（Tk），自动检测 Ruffle Desktop，管理游戏库、每个游戏的按键/连发和文件备份。
-- 不修改系统全局输入映射，不打包 SWF、ROM、存档、BIOS；掌机包附带带许可证的 `player/ruffle-native-keys` 键盘兼容播放器（见 [播放器说明](docs/arkos4clone-player.md)）。
+- **一个游戏一个入口**：多 SWF 游戏不再显示一堆积木文件。目录自动整理为单个可点击条目，资源与存档原样保留。
+- **每个游戏独立配置**：24 个物理控制行，每行可同时触发 1–3 个键盘键或鼠标动作；默认 **A = J + 鼠标左键**，长按可设定连发。
+- **掌机也能操作 Flash 的鼠标游戏**：左摇杆 / 右摇杆 / 十字键可切为鼠标指针，支持死区、响应曲线和 50%–300% 指针速度。
+- **FN 游戏内控制台**：不退出游戏，按 **FN / Guide** 打开菜单。首页分成「游戏 / 操作 / 设备」三组，选中项展开，右侧实时显示对应键位、进度文件或音量/亮度。
+- **保存不靠运气**：保存的是完整存档目录的带校验备份，而不是模拟器即时存档；还原先确认、再在下次启动前生效。
+- **中英文与低动效开关**：界面中英双语；`GAMESBOOM_REDUCED_MOTION=1` 可关闭动效。
 
-## 当前状态与真实证据
+## 界面
 
-当前版本：**0.4.0-alpha.6**（预发布，ROCKNIX FN 字体/映射、swap 与多 SWF 修复）。Agent 直接先读 [`AGENT.md`](AGENT.md)。以下按证据等级如实区分，未完成的真机验收不写成已通过。
+<p align="center">
+  <img src="docs/images/rocknix-131-fn-home.png" width="48%" alt="ROCKNIX 实机：FN 菜单「游戏」分组">
+  <img src="docs/images/rocknix-131-fn-controls.png" width="48%" alt="ROCKNIX 实机：按键映射与右侧键位预览">
+  <img src="docs/images/rocknix-131-fn-keyboard.png" width="48%" alt="ROCKNIX 实机：键盘映射编辑，已绑定 J 与鼠标左键">
+  <img src="docs/images/rocknix-131-fn-pointer.png" width="48%" alt="ROCKNIX 实机：鼠标指针来源与速度">
+</p>
+<p align="center"><sub>以上四张来自 ROCKNIX / R36S 实机合成按键测试（640×480，非设计稿）。</sub></p>
 
-| 项目 | 当前状态 | 证据 |
-|---|---|---|
-| 掌机 ES 顶层 Flash 入口 | 已实机确认：开机直接进入 **Gamesboom Flash**；主题海报、OpenMoji 键盘/鼠标/手柄图、9 款游戏列表可见 | 真机截图 `docs/images/es-flash.png` |
-| 游戏内 FN 菜单 UI（0.4.0） | 设计 token + 可复用组件 + 页面动效 + 中英文 locale；已构建并部署到 ArkOS4Clone 测试机，真机 session.log 确认 `quick-menu.so` 启动与 1x 指针加载 | 实际渲染截图、主机测试、真机加载日志；**实体手柄手感仍需用户确认** |
-| “继续游戏”退回 ES 的崩溃 | 已定位根因：退出菜单路径在 `TTF_Quit()` 之后关闭第二个字体，触发 `player exit=-11` SIGSEGV；已调整顺序并加注释 | 设备 `session.log` 证据 + 修复代码；待实机确认 |
-| 启动器 UI（`handheld.py` / SDL+Cairo） | 主页、游戏库、详情/操作、按键与连发、手柄测试、备份/还原、启动前检查、加载、错误、退出确认、中英文切换全部重做 | 同一套真实渲染代码输出 640×480 与 1024×768 截图 |
-| 桌面启动器 UI（`desktop.pyw` / Tk） | 主页、游戏库、详情、按键与连发、还原确认、启动前提示、加载、错误提示重做 | Xvfb 下实际 Tk 窗口截图；Python 编译检查 |
-| Ruffle Desktop 播放器 | 核心调用层未改动；Linux Xvfb 冒烟测试曾确认 Ruffle 实际渲染 | `tests/desktop_smoke.py`（需本机 Ruffle） |
-| 全机型稳定性 | 未声称全部通过；部分仅为构建/宿主渲染验证 | 见 `compat/results.json` |
+<p align="center">
+  <img src="docs/images/overlay-console-zh.png" width="72%" alt="游戏内菜单：游戏 / 操作 / 设备三组，按键映射与键盘编辑的本地渲染合集">
+</p>
+<p align="center"><sub>主机 SDL 实际渲染：四个页面合集（640×480）。</sub></p>
 
-## 安装方法
-
-| 你的系统 | 下载包 | 需要准备 | 启动方式 |
-|---|---|---|---|
-| **Windows 10/11** | [最新版](https://github.com/metahubaifeel/gamesboom_flash/releases/latest) 里的 `gamesboom_flash-*-windows.zip` | Python 3（勾选 Add python.exe to PATH）+ 官方 [Ruffle Desktop](https://ruffle.rs/#downloads) | 解压 → 双击 **`Launch.cmd`** → 选游戏库 → 打开详情 → 开始游戏 |
-| **macOS** | `gamesboom_flash-*-macos.zip` | Python 3 + Ruffle Desktop | 解压 → 双击 **`Launch.command`**（首次被拦时右键“打开”） |
-| **Linux** | `gamesboom_flash-*-linux.zip` | `python3-tk`（Ubuntu/Debian：`sudo apt install python3-tk`）+ Ruffle Desktop | 解压 → 运行 **`Launch.sh`** |
-| **R36S · ArkOS4Clone / ArkOS** | `gamesboom_flash-*-arkos4clone.zip` 或 `-arkos.zip` | 卡里已有 Ruffle Handheld 目录（包内已附 `player/ruffle-native-keys`） | 关机取卡，把包里的 `gamesboom_flash/` 解压到 **EASYROMS 根目录**；普通 ArkOS 卡首次执行一次 `gamesboom_flash/install-arkos.sh`；插卡开机，在顶层 **Gamesboom Flash** 选游戏 |
-| **R36S · ROCKNIX** | `gamesboom_flash-*-rocknix-r36s.zip` | 无需预装（包内附 Ruffle Handheld 运行时与补丁播放器） | 按 [ROCKNIX 安装说明](docs/rocknix-card.md)：离线用 `ROCKNIX_STORAGE_ROOT=/media/$USER/STORAGE` 运行 `install-rocknix.sh`，不要只写底层 `/storage/roms` |
-| Android / iOS / 其他掌机 | 暂未提供 | — | 未适配；欢迎按 [适配说明](docs/adapter.md) 贡献 |
-
-桌面版首次使用：安装 Python 3 和 Ruffle Desktop；解压后启动；启动器会自动检测常见 Ruffle 路径，检测不到就在主页点“Ruffle 播放器”手动选择；点“游戏库”选自己的 SWF 文件夹；选中游戏查看详情与按键，开始游戏前会显示启动前检查；关闭 Ruffle 窗口回到启动器。桌面不包含掌机 FN 覆盖菜单。
-
-### 添加游戏：电脑拖放 / SSH
-
-**单文件与多文件规则：** 单文件 `xxx.swf` 直接放 `EASYROMS/flash/`；带资源的多文件游戏在 `EASYROMS/flash/` 下保留原文件夹结构，把主 SWF 和全部资源一起放入（例如 `乐高格斗忍者/main.swf`）。不要使用 `storage`、`config.ron`、`movie.swf` 作为游戏目录/文件名。
-
-**多文件（多 SWF）游戏规则：** 把整个文件夹放到 `flash/` 下即可；同步脚本会自动生成 `flash/<游戏名>.swf` 单入口并把资源移到 `flash_data/<游戏名>/`，ES 不再显示文件夹让用户猜点哪个；详见 [多文件说明](docs/multi-swf.md)。
-
-**方法 A · 电脑下载后拖放（新手）：** 下载 `.swf`（多文件先解压）→ 关机拔卡插读卡器 → 打开 `EASYROMS\flash` → 单文件拖进根目录，多文件把**整个文件夹**拖进去 → 安全弹出 → 插回掌机开机。开机时 `sync-gamelist.sh` 自动刷新列表。
-
-<img src="docs/images/add-games-drag-drop.png" width="640" alt="把下载好的 SWF 文件或整个游戏文件夹拖进内存卡 EASYROMS/flash">
-
-**方法 B · SSH 上传或掌机直接下载：** 掌机与电脑连同一 Wi-Fi，在 ArkOS 中开启 SSH / Remote Services；默认用户 `ark`，拿到卡后请及时用 `passwd` 改密码。
-
-```sh
-# 从电脑上传（单文件 / 整个文件夹）
-scp "死神VS火影2.6.swf" ark@<掌机IP>:/roms/flash/
-scp -r "乐高格斗忍者" ark@<掌机IP>:/roms/flash/
-
-# 或登录掌机直接下载 SWF / zip，自动校验并刷新 gamelist
-ssh ark@<掌机IP>
-python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.swf"
-python3 /roms/gamesboom_flash/add_game.py "https://example.com/game.zip" --name "我的游戏"
-```
-
-`add_game.py` 会校验 SWF 头、拒绝覆盖已有文件、拒绝 zip 路径穿越，并自动刷新 `gamelist.xml`。也可以手动执行 `/roms/gamesboom_flash/sync-gamelist.sh` 后重启 EmulationStation。
-
-## 支持设备
+## 支持情况
 
 | 目标 | 状态 | 说明 |
 |---|---|---|
-| R36S · ArkOS4Clone 20261008 | 实机进入过 ES Flash、主题和游戏列表；0.4.0 新 UI、动效、1x 指针已部署并确认加载 | 主要开发目标；RK3326，1GB 内存，已配置 zram + swap |
-| R36S · ArkOS | 适配器与安装脚本已提供，未完成同等级真机验证 | 需要已有 Ruffle Handheld 播放器 |
-| R36S · ROCKNIX | 适配器与安装脚本已提供；Wayland/Sway 环境保留 | 未完成本轮新 UI 实机验证 |
-| Windows 10/11 桌面 | UI 与 Python 编译通过检查；Ruffle Desktop 路径自动检测 | 未在本次改动中运行真实 Windows 播放器 |
-| macOS 桌面 | 共享同一套 `desktop.pyw`；未实机运行 | 需 Python 3 + Ruffle Desktop |
-| Linux 桌面 | UI 在 Xvfb 下实际渲染；Ruffle Desktop 冒烟测试流程保留 | 需要 `python3-tk` |
-| Android / iOS / 其他掌机 | 不支持 | 需要新的前端/播放器适配，见 Issue 模板 |
+| **R36S · ROCKNIX**（RK3326） | 测试版可用 | 已在 ROCKNIX 20261201 / 640×480 实机运行 FN 菜单，完成分组切换、键盘编辑、三动作绑定与指针速度测试；物理按键手感和全部游戏兼容仍欢迎反馈 |
+| **R36S · ArkOS4Clone**（RK3326） | 测试版可用 | 有早期实机验证与打包；当前控制台 UI 仍需更多实机回归 |
+| **R36S · ArkOS**（RK3326） | 试验中 | 安装脚本已提供；需要卡里已有 Ruffle Handheld 运行时，真机验证较少 |
+| **NGP45HT 等 RK3562 机型** | 实验适配 | 现有 dArkOS 启动器通道已用于验证；尚未提供统一安装 ZIP，欢迎提交设备适配 |
+| **Windows / macOS / Linux 桌面** | 可用 | 纯 Python Tk 启动器，配合官方 Ruffle Desktop；不需要掌机系统 |
+| 其他掌机 | 未适配 | 欢迎按 [适配说明](docs/adapter.md) 贡献 |
 
-## 实机与界面截图
+逐项证据和未验证项见 [`compat/results.json`](compat/results.json)。**Alpha 不是稳定版**，请不要把 `build-only` 或宿主渲染写成真机通过。
 
-以下截图均来自**实际运行代码**：游戏内菜单来自当前 `quick-menu.c` 的软件渲染，启动器来自 `handheld.py` 的 SDL/Cairo 渲染，桌面版来自 Xvfb 下真实 Tk 窗口；不是设计稿或合成效果图。
+## 安装
 
-### 真机画面
+### 1. 下载对应压缩包
 
-<p>
-<img src="docs/images/es-flash.png" width="48%" alt="R36S 真机 EmulationStation 顶层 Gamesboom Flash，9 款游戏可用">
-<img src="docs/images/real-game.png" width="48%" alt="R36S 真机运行 Kingdom Rush">
-</p>
+前往 [v0.4.0-alpha.21 发布页](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21)：
 
-### 新旧 UI 对比（游戏内 FN 菜单）
+| 系统 | 文件 |
+|---|---|
+| R36S · ROCKNIX | `gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip` |
+| R36S · ArkOS4Clone | `gamesboom_flash-0.4.0-alpha.21-arkos4clone.zip` |
+| R36S · ArkOS | `gamesboom_flash-0.4.0-alpha.21-arkos.zip` |
+| 桌面 Linux / Windows / macOS | `gamesboom_flash-0.4.0-alpha.21-linux.zip` / `-windows.zip` / `-macos.zip` |
+| 源码与全部文件清单 | `gamesboom_flash-0.4.0-alpha.21-source.zip`、`SHA256SUMS` |
 
-<img src="docs/images/ui-before-after.png" width="100%" alt="重做前旧版游戏内菜单与 0.3.0 OLED 控制台风格界面对比">
+### 2. ROCKNIX（R36S）
 
-### 游戏内 FN 菜单（640×480，支持 1024×768 等比缩放与中英文）
-
-<p>
-<img src="docs/images/ui-overlay-home-zh.png" width="48%" alt="游戏内菜单首页：左侧导航、右侧详情">
-<img src="docs/images/ui-overlay-controls-zh.png" width="48%" alt="按键映射页">
-<img src="docs/images/ui-overlay-pointer-zh.png" width="48%" alt="鼠标指针来源设置">
-<img src="docs/images/ui-overlay-pointer-en.png" width="48%" alt="Mouse pointer source page in English">
-<img src="docs/images/ui-overlay-stick-test-zh.png" width="48%" alt="手柄与摇杆测试页">
-<img src="docs/images/ui-overlay-key-picker-zh.png" width="48%" alt="键盘按键选择页">
-<img src="docs/images/ui-overlay-restore-confirm-zh.png" width="48%" alt="还原进度确认弹窗">
-<img src="docs/images/ui-overlay-home-en.png" width="48%" alt="游戏内菜单英文界面">
-<img src="docs/images/ui-overlay-home-1024.png" width="48%" alt="游戏内菜单 1024×768 缩放效果">
-</p>
-
-### 启动器界面（SDL/Cairo，640×480 与 1024×768）
-
-<p>
-<img src="docs/images/ui-launcher-home-zh.png" width="48%" alt="启动器主页">
-<img src="docs/images/ui-launcher-library-zh.png" width="48%" alt="游戏库列表">
-<img src="docs/images/ui-launcher-game-zh.png" width="48%" alt="游戏详情与操作菜单">
-<img src="docs/images/ui-launcher-controls-zh.png" width="48%" alt="按键与连发设置">
-<img src="docs/images/ui-launcher-controller-test-zh.png" width="48%" alt="手柄测试页">
-<img src="docs/images/ui-launcher-before-launch-zh.png" width="48%" alt="启动前检查">
-<img src="docs/images/ui-launcher-restore-confirm-zh.png" width="48%" alt="还原确认弹窗">
-<img src="docs/images/ui-launcher-error-zh.png" width="48%" alt="错误提示弹窗">
-<img src="docs/images/ui-launcher-home-en.png" width="48%" alt="启动器英文界面">
-<img src="docs/images/ui-launcher-controls-en.png" width="48%" alt="启动器英文按键与连发页面">
-<img src="docs/images/ui-launcher-home-1024.png" width="48%" alt="启动器 1024×768 效果">
-</p>
-
-### 桌面启动器（Windows / macOS / Linux，1024×768）
-
-<p>
-<img src="docs/images/ui-desktop-home-zh.png" width="48%" alt="桌面启动器主页">
-<img src="docs/images/ui-desktop-library-zh.png" width="48%" alt="桌面游戏库">
-<img src="docs/images/ui-desktop-game-zh.png" width="48%" alt="桌面游戏详情">
-<img src="docs/images/ui-desktop-controls-zh.png" width="48%" alt="桌面按键与连发设置">
-<img src="docs/images/ui-desktop-before-launch-zh.png" width="48%" alt="桌面启动前检查">
-<img src="docs/images/ui-desktop-restore-confirm-zh.png" width="48%" alt="桌面还原确认弹窗">
-</p>
-
-## 按键说明
-
-### 掌机游戏内 FN 菜单
-
-- 游戏内按 **FN / Guide** 打开菜单；**十字键 / 左摇杆** 移动；**A** 确定；**B** 返回或继续；**FN** 直接关闭回游戏。
-- **Select + Start**（R36S 键码 704/705）同时按住约 0.7 秒退出游戏并回到 EmulationStation。
-- 首页：按键映射、摇杆与指针测试、鼠标指针、屏幕亮度（左右调整）、音量（左右每次 ±5%）、备份进度、还原进度、界面语言（中文 / English）、保存设置、继续游戏、退出游戏。退出游戏默认选中“取消”，危险操作使用红色确认。
-- **按键映射**：24 行（A/B/X/Y、L1/R1、L2/R2、L3/R3、Select/Start、十字键、左右摇杆方向）。按 **A** 打开可视键盘/动作选择，每键可组合 1–3 个键盘键或鼠标左/右键；按 **Y** 循环连发模式（关闭 → 按住 → 点按开关）；按 **X** 恢复默认；回首页按“保存设置”才写入本游戏配置。
-- **鼠标指针**：无 / 左摇杆 / 右摇杆 / 十字键；单层原生箭头光标。
-- **摇杆与指针测试**：实时左右轴值与按键；十字键左右调死区（5%–50%），上下调曲线（0.50×–2.50×）；把指针移到靶心按鼠标左键计数。
-- **备份 / 还原**：复制并校验整棵存档目录；还原前自动备份当前进度，下次启动时生效，不是即时存档。
-- **音量 / 亮度**：实体音量键触发底部缓动音量条；亮度立即生效。
-- 修改在回首页选择“保存设置”后写入当前游戏；每个游戏独立配置和存档目录。
-
-### 桌面启动器
-
-- 键盘：方向键移动，**Enter / Space** 确认，**Esc / Backspace** 返回；鼠标点击卡片、列表和按钮。默认焦点停在“取消”等安全选项，退出时弹出确认。
-- 游戏内鼠标使用系统指针；关闭 Ruffle 窗口即回到启动器。
-
-## 兼容性
-
-完整逐项记录与证据等级见 [compat/results.json](compat/results.json)。`build-only` 仅表示代码可构建/编译，`offscreen` 表示宿主渲染或测试通过，`hardware` 表示在实体设备上验收；未达到 `hardware` 的项目不写成稳定通过。播放器使用 Ruffle Handheld 原生 `native_v020`/多文件构建，并通过 SHA-256 固定；ArkOS/ArkOS4Clone 包额外附带带许可证的 `player/ruffle-native-keys`，详见 [播放器说明](docs/arkos4clone-player.md)。
-
-动效与可访问性：页面切换使用共享元素转场与 30ms 错峰入场，token 见 `motion.py` / `overlay/motion.h`；设置 `GAMESBOOM_REDUCED_MOTION=1`（或 `FLASH_REDUCED_MOTION=1`）可关闭全部动效。
-
-多语言：界面文案抽到 `locales/zh-CN.json` / `locales/en-US.json`，命名采用 `namespace.key`；桌面与掌机启动器通过 `i18n.py` 读取并持久化语言选择，覆盖层通过 `tools/gen_locales.py` 生成的 C 表读取，缺失 key 自动回退到英文。详见 [docs/i18n.md](docs/i18n.md)。
-
-测试命令：
+在掌机终端里：
 
 ```sh
-python3 tools/validate.py
-SDL_VIDEODRIVER=dummy python3 -m unittest discover -s tests -v
-# 渲染游戏内菜单截图（需要主机 SDL2/SDL2_ttf 与 Noto CJK）
-cc -std=gnu11 -O2 -Ioverlay overlay/test-menu-pages.c ... -o /tmp/test-menu-pages
-/tmp/test-menu-pages 640 /tmp/out
+unzip gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip -d /tmp/gbf
+sudo bash /tmp/gbf/gamesboom_flash/install-rocknix.sh
+sudo systemctl restart essway.service
 ```
 
-## 贡献方式
+离线读卡器方式、`/storage/roms` 实际是 bind mount 的坑和换卡说明见 [ROCKNIX 说明](docs/rocknix-card.md)。
 
-欢迎提交机型适配、兼容性记录、翻译和 UI/交互改进；请先读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 Issue/PR 模板：
+### 3. ArkOS4Clone / ArkOS（R36S）
 
-- 不提交游戏、ROM、存档、BIOS、字体；仅允许带许可证与校验和的掌机兼容播放器（`player/`）。
-- 只通过 `adapters/` 与 `compat/results.json` 添加设备支持，并在 PR 中写清验证环境、命令与证据等级。
-- 新增 UI 请复用 `overlay/ui-kit.h`（掌机覆盖层）或 `ui_kit.py`（Python 启动器）的 token 和组件，不另起一套颜色/圆角/间距。
+关机取卡，把压缩包里的 `gamesboom_flash/` 解压到 **EASYROMS 根目录**，插回开机；普通 ArkOS 卡首次执行一次：
 
-## 许可证
+```sh
+sudo bash /roms/gamesboom_flash/install-arkos.sh /roms
+sudo systemctl restart emulationstation
+```
 
-MIT，见 [LICENSE](LICENSE)。第三方素材与许可边界见 [THIRD_PARTY.md](THIRD_PARTY.md)：OpenMoji 图标为 CC BY-SA 4.0；Epic 主题按其原许可使用。本项目不是 Ruffle、RetroArch、PPSSPP 或 EmulationStation 官方项目。
+播放器、预设和 FN 菜单字体路径已随包处理；不需要手工改系统输入或桌面主题。详见 [播放器说明](docs/arkos4clone-player.md)。
+
+### 4. Windows / macOS / Linux 桌面
+
+解压对应 ZIP，安装 Python 3 和官方 [Ruffle Desktop](https://ruffle.rs/#downloads)，然后双击 / 运行：
+
+- Windows：`Launch.cmd`
+- macOS：`Launch.command`（首次可能右键「打开」）
+- Linux：`Launch.sh`（需要 `python3-tk`）
+
+桌面启动器只使用 Python 标准库；它不包含掌机 FN 菜单。
+
+### 让 Agent 帮你安装
+
+把仓库链接和 [`AGENT.md`](AGENT.md) 一起交给 Agent，它会先识别系统再选择对应包。**不要用 R36S 的脚本去套 RK3562 / 其他机型。**
+
+## 放入自己的游戏
+
+| 类型 | 放在哪里 |
+|---|---|
+| 单文件 `.swf` | `<ROM>/flash/`（ROCKNIX 为 `/storage/roms/flash/`） |
+| 多 SWF / 带素材的文件夹 | 整个文件夹原样放 `<ROM>/flash/`，启动/同步后自动整理成一个入口 |
+
+不要重命名 `storage`、`config.ron`、`movie.swf` 等保留路径；不要放符号链接。多文件规则见 [多文件说明](docs/multi-swf.md)，SSH / 拖放 / 自动拉取工具见 [`add_game.py`](overlay/add_game.py)。
+
+## 游戏内 FN 菜单
+
+- **FN / Guide**：打开或关闭菜单；**B** 继续游戏。**Select + Start** 长按约 0.7 秒退出当前游戏并回到 EmulationStation。
+- **游戏**：继续游戏、备份进度、还原进度、退出。
+- **操作**：按键映射、鼠标指针、摇杆与指针测试、保存设置。
+- **设备**：屏幕亮度、音量、界面语言。
+- **L1 / R1**：切换分组（会记住每组上次位置）；**A** 进入，**D-pad / 左摇杆** 在当前组移动。
+- **修改后记得保存设置**：每个游戏独立保存键位、指针源、速度、死区、曲线和连发；默认不覆盖旧配置。按键映射页的 **A** 是添加/移除动作，**X** 清空当前控制，**B** 完成。
+
+完整安装与操作说明见 [图文手册 PDF](docs/manual/manual.pdf) / [Markdown](docs/manual/manual.md)。
+
+## 常见问题
+
+**为什么 FN 菜单显示 FLASH 占位而不是游戏缩略图？**
+ROCKNIX 当前版本的播放器缩略图捕获在测试机上不可用，界面会显示中性占位；这不影响打开菜单、设置或回到游戏。
+
+**为什么退出菜单后游戏声音或输入不对？**
+先确认没有同时开两份播放器，并在游戏内重新切到 FN 菜单把指针来源设为「无」或重新保存。遇到问题请附 `gamesboom_flash-data/games/<hash>/session.log` 的最后 40 行，不要发完整存档或游戏文件。
+
+**支持哪些系统？**
+目前只有 R36S 系列的 ArkOS4Clone / ArkOS / ROCKNIX 安装包经过维护；NGP45HT 等 RK3562 设备是实验适配，欢迎通过 Issue 提供系统镜像版本、主控、分辨率和输入设备名。
+
+## 贡献
+
+欢迎三类贡献：兼容性报告、新设备适配、文档/翻译/UI 修正。
+
+- 先读 [`CONTRIBUTING.md`](CONTRIBUTING.md)、[`AGENT.md`](AGENT.md) 和 Issue 模板。
+- **不要提交游戏、ROM、存档、BIOS、字体或第三方完整镜像**。
+- 新增设备请同时提交 `adapters/` 配置、`compat/results.json` 记录和可复现命令；只有实测通过后才能写 `hardware`。
+- UI 改动用 640×480 和 1024×768 实际渲染截图说明；不要只换颜色。
+- 相关说明：[多文件 SWF](docs/multi-swf.md) · [ROCKNIX 卡](docs/rocknix-card.md) · [UI 设计](docs/ui.md) · [适配器](docs/adapter.md)
+
+## 许可
+
+项目原创代码与文档采用 **MIT**（见 [LICENSE](LICENSE)）。Ruffle 与 `player/ruffle-native-keys` 的许可、OpenMoji 图标署名和游戏版权边界见 [THIRD_PARTY.md](THIRD_PARTY.md)。本项目不是 Ruffle、RetroArch、PPSSPP 或 EmulationStation 的官方项目。

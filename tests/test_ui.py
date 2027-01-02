@@ -103,14 +103,20 @@ class UITests(unittest.TestCase):
         finally:
             if old is None: os.environ.pop('GAMESBOOM_REDUCED_MOTION',None)
             else: os.environ['GAMESBOOM_REDUCED_MOTION']=old
-        # Overlay C tokens and compositor-only page transition hooks exist.
+        # Shared tokens remain, but the handheld overlay no longer blocks
+        # event polling inside a whole-page fade/zoom loop.
         mt=(ROOT/'overlay/motion.h').read_text()
         for token in ('MOTION_FAST_MS 150','MOTION_NORMAL_MS 250','MOTION_SLOW_MS 400',
                       'MOTION_STAGGER_MS 30','motion_reduced','motion_cubic_bezier','motion_spring'):
             self.assertIn(token,mt)
         qm=(ROOT/'overlay/quick-menu.c').read_text()
-        for hook in ('"motion.h"','ui_blit_frame','ui_offscreen','motion_ease_emphasized','ui_frame_cleanup'):
+        for hook in ('"motion.h"','console_frame_due','paint_page_only'):
             self.assertIn(hook,qm)
+        self.assertNotIn('ui_blit_frame',qm)
+        self.assertNotIn('SDL_Delay(16)',qm)
+        console=(ROOT/'overlay/console-ui.h').read_text()
+        for hook in ('CONSOLE_FOCUS_MS 110','motion_reduced()','console_motion.from_y','console_motion.active=false'):
+            self.assertIn(hook,console)
         # Component API exposes interactive states.
         self.assertIn('pressed',inspect.signature(K.focus_panel).parameters)
         self.assertIn('disabled',inspect.signature(K.focus_panel).parameters)

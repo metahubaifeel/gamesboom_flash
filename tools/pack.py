@@ -41,6 +41,8 @@ DESKTOP_FILES = (
 SOURCE_EXTRA = (
     "overlay/quick-menu.c", "overlay/free-keys.h", "overlay/session-mouse.h",
     "overlay/menu-stick.h", "overlay/menu-theme.h", "overlay/keyboard-grid.h",
+    "overlay/console-navigation.h", "overlay/console-ui.h", "overlay/test-console-navigation.c",
+    "tests/test_console_navigation.py",
     "overlay/system-taps.h", "overlay/test-menu-pages.c", "overlay/icon-preview.c",
     "overlay/test-pointer.c", "overlay/test-turbo.c", "overlay/test-direction-editor.c",
     "overlay/test-keycap-owners.c", "overlay/test-progress-backups.sh",
@@ -107,7 +109,6 @@ def package(target, out):
             files["gamesboom_flash/" + Path(doc).name] = checked(doc)
         files["gamesboom_flash/" + OVERLAY_TARGETS[target]] = checked("overlay/" + OVERLAY_TARGETS[target])
         files["gamesboom_flash/manual.pdf"] = checked("docs/manual/manual.pdf")
-        files["gamesboom_flash/manual.pdf"] = checked("docs/manual/manual.pdf")
         for boot in sorted((ROOT / "boot").glob("boot-*.bmp")):
             files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
         return archive(files, target, out)
@@ -143,6 +144,10 @@ def package(target, out):
             files["gamesboom_flash/boot/" + boot.name] = checked("boot/" + boot.name)
         for icon in sorted((ROOT / "theme/ui/icons").glob("*.png")):
             files["gamesboom_flash/theme/ui/icons/" + icon.name] = checked("theme/ui/icons/" + icon.name)
+        for image in sorted((ROOT / "docs/images").glob("*.png")):
+            files["gamesboom_flash/docs/images/" + image.name] = checked("docs/images/" + image.name)
+        for manual in ("manual.md", "index.html", "style.css"):
+            files["gamesboom_flash/docs/manual/" + manual] = checked("docs/manual/" + manual)
         files["gamesboom_flash/theme/ui/icons/gamesboom-mark.svg"] = checked("theme/ui/icons/gamesboom-mark.svg")
         for loc in sorted((ROOT / "locales").glob("*.json")):
             files["gamesboom_flash/locales/" + loc.name] = checked("locales/" + loc.name)

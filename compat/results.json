@@ -1,115 +1,109 @@
 [
   {
-    "device": "R36S / RK3326 (62.5GB card)",
-    "adapter": "arkos4clone",
-    "system": "ArkOS4Clone 20261008 (glibc 2.30)",
+    "device": "R36S / RK3326 (ROCKNIX 20261201, 640x480)",
+    "adapter": "rocknix-r36s",
+    "system": "ROCKNIX 20261201, Sway/Wayland, 640x480",
     "frontend": "EmulationStation top-level Gamesboom Flash",
-    "runtime": "Gamesboom Flash 0.3.0-alpha.1 runtime files on card (new UI overlay deployed; new FN menu retest pending)",
-    "renderer": "EmulationStation + SDL2 KMSDRM",
+    "runtime": "Gamesboom Flash 0.4.0-alpha.21 console interaction build; player/ruffle-native-keys; Ruffle Handheld",
+    "renderer": "SDL2 Wayland under Sway; grim compositor capture",
     "evidence": "hardware",
     "checked": [
-      "Device screen capture at 2026-12-30 confirms ES boots directly into top-level Gamesboom Flash after StartupSystem=flash and system re ordering",
-      "9 Flash games available; Flash poster and OpenMoji keyboard/mouse/gamepad controller artwork visible on device",
-      "sync-gamelist.sh runs as ExecStartPre and populates /roms/flash/gamelist.xml; earlier user-launched games reached menu",
-      "0.2.0-alpha.8 package files verified byte-identical on card; 0.3.0-alpha.1 UI files deployed"
+      "Forest Temple SWF launched through launch.py in an isolated /tmp state; game title frame rendered",
+      "Synthetic evdev FN input opened the new SDL overlay at 640x480; compositor captures show home groups, controls, keyboard editor and pointer page",
+      "Adding mouse_right as a third A action preserved J + mouse_left; saving, closing and reopening the menu retained south=74+mouse_left+mouse_right",
+      "Removing the third action and saving left south=74+mouse_left; pointer speed changed from 100% to 110% in the isolated profile",
+      "Stopping the temporary service restored EmulationStation fullscreen/focus and essway.service remained active"
     ],
     "not_checked": [
-      "New 0.3.0-alpha.1 FN menu overlay with physical gamepad after the TTF cleanup fix",
-      "New brightness/volume/pointer calibration pages and exit-confirm dialog on physical hardware",
-      "Cold boot theme/boot-logo rotation on a freshly flashed clean card"
+      "Physical gamepad presses and physical screen legibility",
+      "Full gameplay, audio output with the real ALSA driver, save reload across real games and long-play stability",
+      "Whole-menu latency; test audio used the dummy SDL driver",
+      "Game thumbnail capture: unavailable in this player session, showing the neutral FLASH placeholder",
+      "Successful launch of every installed game; Ruffle compatibility differs by SWF"
     ],
     "result": "partial",
-    "proof": "docs/images/es-flash.png (real device capture) + session.log evidence of old exit=-11 crash; new overlay requires hardware retest."
+    "proof": "docs/images/rocknix-131-fn-home.png, docs/images/rocknix-131-fn-controls.png, docs/images/rocknix-131-fn-keyboard.png, docs/images/rocknix-131-fn-pointer.png; docs/ui.md section 5; test asset was the Forest Temple candidate, not a full gameplay check"
   },
   {
-    "device": "x86_64 development host (UI render)",
+    "device": "R36S / RK3326 (ArkOS4Clone 20261008, 640x480)",
+    "adapter": "arkos4clone",
+    "system": "ArkOS4Clone 20261008 (glibc 2.30, Python 3.7, SDL2 2.32)",
+    "frontend": "EmulationStation top-level Gamesboom Flash",
+    "runtime": "Earlier Gamesboom Flash alpha launcher and player/ruffle-native-keys; alpha.21 package is cross-built but not re-verified on this card",
+    "renderer": "SDL2 KMSDRM + single software arrow cursor",
+    "evidence": "hardware",
+    "checked": [
+      "Earlier device sessions booted into the top-level Gamesboom Flash system and displayed Flash games with the Epic/OpenMoji theme assets",
+      "Patched player/keyboard path was restored and the user reported controls working after the earlier repair",
+      "A later alpha.20 menu binary was installed on the ArkOS card with hash verification before that card was replaced by ROCKNIX",
+      "Host compatibility checks confirm quick-menu.so is AArch64 with GLIBC <= 2.27 and resolves target SDL2/SDL2_ttf imports"
+    ],
+    "not_checked": [
+      "Physical regression of the alpha.21 console interaction home, bindings, pointer speed and exit flows on ArkOS4Clone",
+      "Full gameplay, save reload and performance for every installed game",
+      "Cold-boot theme and boot-logo rotation on a freshly flashed clean card"
+    ],
+    "result": "partial",
+    "proof": "compat evidence lists from earlier device sessions; docs/images/es-flash.png and docs/images/real-game.png are earlier real-device captures, not alpha.21 console captures"
+  },
+  {
+    "device": "R36S / RK3326 (ArkOS, package only)",
+    "adapter": "arkos",
+    "system": "ArkOS card with an existing Ruffle Handheld runtime",
+    "frontend": "EmulationStation top-level Gamesboom Flash",
+    "runtime": "Gamesboom Flash 0.4.0-alpha.21 sources and package scripts",
+    "renderer": "SDL2 KMSDRM (shared Linux path with ArkOS4Clone)",
+    "evidence": "build-only",
+    "checked": [
+      "AArch64 quick-menu.so builds with GLIBC <= 2.27 and host render tests pass",
+      "install-arkos.sh keeps the existing runtime and creates the top-level flash entry without bundling games",
+      "Shared multi-SWF, layout and save helpers are covered by the same test suite as ArkOS4Clone"
+    ],
+    "not_checked": [
+      "A clean ArkOS card install and boot",
+      "Physical input, FN menu, display, audio, save backup/restore and exit on plain ArkOS"
+    ],
+    "result": "candidate",
+    "proof": "tools/validate.py; SDL_VIDEODRIVER=dummy python3 -m unittest discover -s tests -q; cross-build with overlay/build-quick-menu.sh; no plain-ArkOS hardware run recorded for alpha.21"
+  },
+  {
+    "device": "x86_64 Linux development host (SDL/Cairo + Tk)",
     "adapter": "linux",
-    "system": "Linux / Xvfb / SDL dummy",
-    "frontend": "SDL/Cairo launcher UI + Tk desktop UI + overlay software renderer",
-    "runtime": "Gamesboom Flash 0.3.0-alpha.1",
+    "system": "Linux / SDL dummy + Xvfb",
+    "frontend": "Overlay software renderer, handheld launcher and desktop Tk launcher",
+    "runtime": "Gamesboom Flash 0.4.0-alpha.21 source",
     "renderer": "SDL2 software renderer, Cairo, Tk Canvas under Xvfb",
     "evidence": "offscreen",
     "checked": [
-      "overlay/test-menu-pages.c renders home, bindings, pointer, stick test, key picker, restore pick/confirm, exit confirm, language row and volume page at 640x480 and 1024x768 in zh and en",
-      "handheld.py --screenshots renders all launcher pages at 640x480 and 1024x768 through actual draw() code",
-      "desktop.pyw --screenshots renders actual Tk window under Xvfb at 1024x768",
-      "README screenshots copied from these actual renders; before/after comparison uses old alpha.8 menu screenshot"
+      "overlay/test-menu-pages.c executes the current quick-menu.c and renders 640x480 and 1024x768 pages in Chinese and English",
+      "Host assertions cover J + mouse_left + a third action, removal, non-blocking retargeting, reduced motion and pointer-speed profile parsing",
+      "handheld.py --screenshots renders launcher pages at 640x480 and 1024x768 through the actual draw code",
+      "desktop.pyw --screenshots renders Tk pages under Xvfb; Python compile checks pass",
+      "21 Python tests and tools/validate.py pass; release archives are deterministic"
     ],
     "not_checked": [
-      "Physical gamepad navigation and readability on the R36S panel",
-      "Windows/macOS desktop runtime and Ruffle Desktop launch on those systems"
+      "Physical handheld gamepad navigation and panel legibility",
+      "Windows and macOS real desktop runtime and Ruffle Desktop launch on those systems",
+      "Long gameplay, performance and game-specific compatibility"
     ],
     "result": "partial",
-    "proof": "SDL_VIDEODRIVER=dummy python3 handheld.py arkos4clone --screenshots DIR --size 640x480; xvfb-run python3 desktop.pyw --screenshots DIR"
+    "proof": "SDL_VIDEODRIVER=dummy python3 handheld.py arkos4clone --screenshots DIR --size 640x480; cc -std=gnu11 -O2 -Ioverlay overlay/test-menu-pages.c ...; SDL_VIDEODRIVER=dummy python3 -m unittest discover -s tests -q"
   },
   {
-    "device": "R36S / RK3326",
-    "adapter": "arkos4clone",
-    "system": "ArkOS4Clone 20261008 (glibc 2.30, Python 3.7, SDL2 2.32, libSDL2_ttf 2.0.14)",
-    "frontend": "EmulationStation top-level Flash system",
-    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.3.0-alpha.1 (glibc max 2.27)",
-    "renderer": "SDL2 KMSDRM + libruffle_cursorfix single software pointer",
-    "evidence": "build-only",
-    "checked": [
-      "User previously launched Kingdom Rush through the old Ruffle Handheld base on this 62.5GB card; controller/axis events confirmed in the old log",
-      "quick-menu.so is AArch64, max GLIBC 2.27, and all 80 dynamic imports resolve against ArkOS SDL2/SDL2_ttf/glibc 2.30",
-      "Quick-menu host render regression covers home, bindings, pointer and new stick calibration/click-test pages",
-      "compile-face-profile.py and flash-saves.py pass under ArkOS Python 3.7 via qemu-aarch64",
-      "Profile compiler emits all 24 bindings; launch.py mock-player test verifies per-game state, profile isolation and traversal rejection",
-      "Package archive deterministic, contains no SWF/save/emulator binary",
-      "quick-menu.so is AArch64 max GLIBC 2.27; 81 dynamic imports resolve in ArkOS rootfs libs; new arrowcursor.so max GLIBC 2.17",
-      "Host render regression covers redesigned home/volume/stick-test pages; no left stripe/fade, readable layout",
-      "Auto-branding test verifies ThemeSet=R36S-theme-epic, Language=zh-CN, Flash theme/poster assets and backup creation",
-      "Boot-logo rotation test verifies ordered cycling of boot-01/boot-02 BMPs and state index",
-      "Mock launch test verifies legacy jijibao-flash-data migration path code and per-game isolation (unit)"
-    ],
-    "not_checked": [
-      "Cold boot and on-screen FN/Guide overlay on physical R36S with the new quick-menu.so",
-      "Physical ten-button mapping, L2/R2 Paddle2/Paddle3 mapping, pointer movement/click, brightness node, sound and save reload",
-      "Select+Start watcher and single-cursor result on the physical panel",
-      "Long multifile game and uninstall from a clean user card",
-      "In-game volume OSD and physical volume-key double-step avoidance on real R36S; opening-map freeze root cause"
-    ],
-    "result": "partial",
-    "proof": "Build overlay/quick-menu.c with build-quick-menu.sh SYSROOT OUT; run tools/validate.py and python3 -m unittest discover -s tests -v. Existing real-device evidence is for the old base, not for the new overlay."
-  },
-  {
-    "device": "ROCKNIX R36S (RK3326)",
-    "adapter": "rocknix-r36s",
-    "system": "ROCKNIX Sway/Wayland",
-    "frontend": "EmulationStation top-level Flash (install-rocknix.sh adds system if absent)",
-    "runtime": "Ruffle Handheld native_v020 + Gamesboom quick-menu 0.3.0-alpha.1",
-    "renderer": "SDL2 Wayland under Sway",
-    "evidence": "build-only",
-    "checked": [
-      "launch.py selects Wayland and preserves WAYLAND_DISPLAY when running from /storage/roms",
-      "Same AArch64 runtime and helper files packaged for /storage/roms",
-      "Install script backs up es_systems.cfg and adds only a scoped flash system if missing",
-      "New arrow cursor and auto Flash theme assets packaged; ROCKNIX boot art rotation not installed by script"
-    ],
-    "not_checked": [
-      "Actual ROCKNIX Sway/ES launch, panel, gamepad, brightness, audio, pointer and exit",
-      "ROCKNIX-specific controller database and font presence",
-      "External installation on a clean ROCKNIX card"
-    ],
-    "result": "candidate",
-    "proof": "Build-only; no ROCKNIX hardware run recorded for 0.2.0-alpha.1."
-  },
-  {
-    "device": "x86_64 development host",
+    "device": "x86_64 Linux development host (Ruffle Desktop smoke)",
     "adapter": "linux",
     "system": "Linux / Xvfb",
-    "frontend": "desktop launcher (previous 0.1 desktop path retained)",
+    "frontend": "Desktop launcher",
     "runtime": "Ruffle Desktop 0.6.0-stable cac5c99c",
     "renderer": "OpenGL / software",
     "evidence": "offscreen",
     "checked": [
-      "Original FWS opens with profile CLI flags",
-      "Center RGB 16a67c read back",
-      "Player quits normally and supervisor returns"
+      "Original generated probe SWF opens with Ruffle Desktop profile flags",
+      "Center RGB value was read back after rendering",
+      "Player quits normally and the supervisor returns"
     ],
     "not_checked": [
-      "Hardware gamepad, audio, long play, physical monitor, save/reload"
+      "Physical gamepad, audio, long play, real monitor, save/reload and Windows/macOS desktop"
     ],
     "result": "partial",
     "proof": "xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 python3 tests/desktop_smoke.py /path/to/ruffle"

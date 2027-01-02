@@ -1,103 +1,95 @@
-# Gamesboom Flash UI 设计系统 / UI Design System
+# Gamesboom Flash UI 设计说明
 
-本文件记录 0.3.0-alpha.1 UI 重做的设计 token、组件、页面和验证方式。目标不是照搬任何项目，而是在 RK3326 的 640×480 小屏和桌面 1024×768 上都能清晰操作；风格参考 [oled-ui-astra](https://github.com/AstraThreshold/oled-ui-astra) 的 OLED 深色、强焦点、少装饰原则，按掌机性能做轻量实现。
+这是一份记录**已经实现**的掌机游戏内菜单与验证边界的说明，不是网页设计稿。覆盖层是原生 SDL2 + SDL2_ttf C 代码，以 640×480 逻辑坐标绘制，再按 `min(width/640, height/480)` 等比缩放居中，因此 640×480 和 1024×768 都使用同一套布局。
 
-## 1. Design tokens
+## 1. 设计方向
 
-掌机覆盖层定义在 `overlay/menu-theme.h`，Python 启动器定义在 `ui_kit.py`；两边使用同一套语义颜色、间距和圆角。
+早期版本把设置项平铺成 11 行，并用大量发光卡片承载每一项；新版改为**低装饰的控制台布局**：
+
+- 中性深色底，低对比度分隔线，只保留一个功能性强调色；
+- 首页只显示三个分组和当前分组内容，避免长列表；
+- 焦点行展开 28px 才显示该动作提示，右侧跟随显示**真实键位草稿、存档文件或当前数值**；
+- 不再使用整页淡入缩放阻塞输入。聚焦过渡 110ms，可在任意时刻被下一次输入重定向，静止时不持续重绘；
+- 中文/英文都由手写文本布局生成，不引入 Web 渲染器、位图字体或网络字体。
+
+## 2. 颜色和排版 token
+
+定义在 `overlay/menu-theme.h`，页面不直接选色。
 
 | Token | 值 | 用途 |
 |---|---|---|
-| `BG` | `#080b10` | 页面底色（近黑 OLED） |
-| `SURFACE` | `#11161f` | 卡片/面板 |
-| `SURFACE2` | `#181f2b` | 列表行、次级卡片 |
-| `SURFACE3` | `#202938` | 键帽、轨道、徽标底 |
-| `STROKE` | `#2b374a` | 1px 边框 |
-| `SELECT` | `#1f303b` | 选中行填充 |
-| `TEXT` | `#f4f8fc` | 主文字 |
-| `TEXT2` | `#bac5d4` | 次级文字 |
-| `MUTED` | `#7e8da0` | 说明文字 |
-| `DIM` | `#495769` | 禁用/空状态 |
-| `ACCENT` | `#5ee7c3` | 焦点、主操作、滑块 |
-| `ACCENT_INK` | `#07221e` | 强调色上的深色文字 |
-| `WARN` | `#ffbe69` | 警告/未保存/还原提示 |
-| `DANGER` | `#ff707e` | 退出、错误、危险操作 |
-| `DANGER_BG` | `#3a1820` | 危险确认行底色 |
+| `UI_BG` | `#121416` | 页面底色 |
+| `UI_SURFACE` / `UI_SURFACE2` / `UI_SURFACE3` | `#171a1d` / `#1d2125` / `#2b3034` | 两层面板、键位和轨道 |
+| `UI_STROKE` | `#383e42` | 分隔线、未选中描边 |
+| `UI_SELECT` | `#30342e` | 焦点行填充 |
+| `UI_TEXT` / `UI_TEXT2` / `UI_MUTED` | `#f4f5ef` / `#c7ccc8` / `#98a19e` | 主、次、辅助文字 |
+| `UI_ACCENT` | `#deea7e` | 焦点、选中目标、关键数值 |
+| `UI_ACCENT2` | `#b1d3c0` | 次级提示、指针状态 |
+| `UI_WARN` / `UI_DANGER` | `#f2ca7f` / `#f89181` | 未保存、退出等需要额外注意的状态 |
 
-- 间距刻度：`4 / 8 / 12 / 16 / 24 / 32`（逻辑 640×480 单位，统一 padding / gutter）。
-- 正文行高：`1.45`（范围 1.4–1.6）；文本按真实字形高度垂直居中，不贴边、不溢出。
-- 圆角：键帽 `7–8`，列表行 `8–11`，卡片 `16`，对话框 `20`，胶囊 `999`。
-- 字号层级：`34` 百分比/大数值，`23` 页面标题，`18` 卡片标题，`14` 正文/按钮，`11–12` 辅助标签/快捷键。
-- 控件高度：列表行 `26–44`（按密度），主按钮 `30–44`，键帽 `24–42`，底部操作栏 `46`。
-- 所有页面逻辑坐标固定为 640×480，按 `min(w/640, h/480)` 等比缩放并居中，所以 640×480 与 1024×768 都不会挤；不拉伸、不裁切。
-- 选择框、键帽和文本按层顺序绘制（底框 → 内容），内容与选择框保留 4px 间距，避免边框压住文字或键帽。
-- 鼠标指针：逻辑尺寸 12×18，热点为白色箭头尖端；1x 资源 12×18、HiDPI 2x 资源 24×36（整数像素），以 `lround` 映射窗口坐标，点击锚点与指针尖端一致。
-- 图标：`theme/ui/icons/gamesboom-mark.svg` 为手写 24×24 SVG，`stroke-width=2`、round caps/joins、`currentColor`，不内嵌位图。
+间距刻度为 `4 / 8 / 12 / 16 / 24 / 32`（逻辑像素）。圆角保持克制：面板 `<=4`，普通卡片 `<=3`，键帽 `3`，圆点图标才使用完整圆形。字体由系统提供，`open_ui_font()` 会尝试 ArkOS 与 ROCKNIX 的常见 Noto CJK / DejaVu / Liberation 路径。
 
-## 2. 可复用组件
+## 3. 页面和交互
 
-| 组件 | 覆盖层 (`overlay/ui-kit.h`) | Python 启动器 (`ui_kit.py`) |
-|---|---|---|
-| 面板/卡片 | `ui_panel` | `panel` |
-| 焦点/危险行 | `ui_focus_panel` | `focus_panel` / `button` |
-| 键帽 | `ui_keycap` | `keycap` |
-| 胶囊标签 | `ui_pill` | `pill` |
-| 滑动条+圆形滑块 | `ui_progress` | `progress` |
-| 图标 | `icon`（单色 16 网格线性图标） | `icon`（OpenMoji PNG 资产） |
-| 页头/底部提示 | `paint_topbar` / `paint_footer` | `header` / `footer` |
-| 状态栏 | `paint_status_line` | `status_line` |
-| 弹窗 | `paint_confirm` | `dialog` |
-| 自动换行 | `ui_text_wrap` | `wrap` / `paragraph` |
+### 首页：三组 + 展开焦点
 
-焦点态统一为 **2px 薄荷色/危险色圆角描边 + 选中底色**；非焦点卡片使用 1px 暗边框；危险操作同时使用红色边框、深红底和图标，不只依赖颜色。
+- 三组：**游戏**（继续游戏、备份进度、还原进度、退出）、**操作**（按键映射、鼠标指针、摇杆与指针测试、保存设置）、**设备**（屏幕亮度、音量、界面语言）。
+- 默认焦点在「继续游戏」。**L1 / R1** 切换组并记住每组上次焦点；**D-pad / 左摇杆** 在当前组内循环。
+- 焦点行展开并显示动作提示；右侧显示同一份草稿：
+  - 游戏：真实缩略图（有则显示）或中性 `FLASH` 占位；
+  - 操作：当前 A/B/X/Y 键位摘要或指针来源/速度；
+  - 设备：亮度/音量条，或当前语言；
+  - 备份/还原：文件示意图和「不是即时存档」提示；
+  - 退出：二次确认语义。
+- `console_motion` 状态结构在 `overlay/console-ui.h`。动画由输入循环的空闲路径调用 `console_frame_due()` 重绘，不阻塞 `SDL_PollEvent`。
 
-## 3. 页面清单
+### 控制器映射
 
-| 页面 | 覆盖层 (FN 菜单) | SDL/Cairo 启动器 | 桌面 Tk |
-|---|---|---|---|
-| 首页 / 主菜单 | 左导航 + 右详情 | 2×2 卡片 | 2×2 卡片 |
-| 游戏库列表 | 由 ES Flash 顶层系统承担 | 列表 + 右侧当前项 | 列表 + 右侧当前项 |
-| 游戏详情与操作 | 由 ES 选择游戏承担 | 详情卡 + 操作列表 | 详情卡 + 操作列表 |
-| 按键映射 | 可滚动列表 + 右侧预览 + 键盘/动作网格 | 左按键表 + 右连发 | 左按键表 + 右连发 |
-| 鼠标指针设置 | 2×2 单选卡片 | 覆盖层负责 | 系统指针说明 |
-| 连发模式 | 按键映射页 Y 循环 + 首页摘要 | 右侧三档胶囊 | 右侧三档胶囊 |
-| 手柄测试 | 摇杆/按键/死区曲线/点击靶心 | 双摇杆 + 按键/扳机 | 覆盖层/启动器测试页 |
-| 备份 / 还原 / 确认 | 还原列表 + 危险确认弹窗 | 还原列表 + 危险确认弹窗 | 还原列表 + 危险确认弹窗 |
-| 启动前提示 | —（ES 直接启动） | 退出组合键检查 | 游戏/按键/退出方式确认 |
-| 退出提示 | 退出确认弹窗（默认取消） | 退出确认弹窗（默认取消） | 退出确认弹窗（默认取消） |
-| 加载 / 错误提示 | 备份/保存状态条 | 启动中进度页 + 错误弹窗 | 启动中进度页 + 错误弹窗 |
-| 中英文切换 | 首页「界面语言」，A/左右切换，随配置保存 | 首页语言卡片 | 首页语言卡片 |
+- 左侧 8 行可见列表（24 个物理控制，每屏滚动），右侧显示当前控制的 3 个槽位、连发模式和计数 `N / 3`。
+- `J + 鼠标左键` 会同时显示；添加第二个/第三个动作不替换已有动作。
+- 键盘页：已绑定键为强调色填充并带 `✓`，导航焦点是白色描边；A 添加/移除、X 清空、B 完成。
+- 配置只在首页「保存设置」后写入；已有每游戏 profile 不会被升级覆盖。
 
-## 4. 截图与验证
+### 鼠标指针
 
-- 游戏内菜单截图由 `overlay/test-menu-pages.c` 使用真实 `quick-menu.c` 与软件 SDL 渲染器输出；`FLASH_UI_LANG=en` 渲染英文界面。
-- 启动器截图由 `python3 handheld.py arkos4clone --screenshots DIR --size 640x480|1024x768` 直接调用运行时的 `draw()` 输出 PNG，不需要游戏文件。
-- 桌面截图由 `xvfb-run ... python3 desktop.pyw --screenshots DIR --size 1024x768` 渲染真实 Tk 窗口后抓取。
-- 回归测试见 `tests/test_ui.py` 与 `tests/test_launcher.py`。真机验收与未验收项以 `compat/results.json` 和 README 为准。
+- 四行来源选择：无 / 左摇杆 / 右摇杆 / 十字键，右侧用摇杆/十字键示意图区分，而非四张同样卡片。
+- 指针速度 50%–300%、10% 步进，按 `#pointer_speed=NN` 写入当前游戏 profile；读取时按十进制百分比解析。
+- 当前源只移动指针，不再同时注入方向键。
 
-## 5. 动效 / Motion
+### 存档确认与退出
 
-- 统一 token（`motion.py` / `overlay/motion.h`）：`duration-fast 150ms`、`duration-normal 250ms`、`duration-slow 400ms`，`stagger 30ms`；曲线为 `ease-standard` / `ease-emphasized` / `ease-out-quint` / `ease-out-expo` 的 cubic-bezier，避免 linear 与默认 ease-in-out；弹性场景使用可调 `stiffness/damping/mass` 的 spring。
-- 页面切换（启动器 / 桌面 / 覆盖层）：退场 fade + `translateY(-8)` + `scale(0.98)`，入场 fade + `translateY(16→0)` + `scale(0.98→1)`；只改变 transform 与 opacity，不触发布局重排。桌面 Tk 用 Canvas 重绘实现位移/缩放版本。
-- 共享元素（FLIP 思路）：启动器从主菜单卡片/列表选中项把标题文字平滑移动到子页面标题位置；原文字保持视觉连续，再与新页面衔接。
-- 错峰入场：卡片、列表行、按键行、备份行按 30ms 间隔依次 fade + translateY(12) + scale(0.98→1)。
-- 可访问性与性能：`GAMESBOOM_REDUCED_MOTION=1`（或 `FLASH_REDUCED_MOTION=1`）关闭全部页面/列表动效；覆盖层动画只在页面切换的 250ms 内渲染，静止页面不做持续重绘。
-- 交互 states：组件支持 default / focus-visible / active(pressed) / disabled / loading；鼠标/手柄按下时选中项有短暂 active 高亮，加载中显示圆点提示。
+- 还原先选备份，再进入确认页，默认选项为取消；只有明确确认后才写 `restore.request`，并于下次启动前应用。
+- 退出默认选中取消；危险行使用 `UI_DANGER` 文字、深红底和图标，不只靠颜色。
 
-## 6. 已知边界
+## 4. 可访问性和实现约束
 
-- RK3326 覆盖层使用单色线性图标；动效仅在页面切换时短暂启用（transform/opacity），列表导航与滑块仍即时响应，避免常驻动画耗电。
-- 掌机覆盖层的语言会写入当前游戏的 profile 注释（`#ui_lang=`），不会修改全局系统语言。
-- 覆盖层文字纹理使用 192 项 LRU 缓存；摇杆测试页 50ms 刷新（20fps），避免 RK3326 每帧重复渲染几十段文字导致卡顿。
-- 桌面启动器使用 Tk Canvas 自绘，不依赖 Pillow、pygame 或第三方主题包；图标加载失败时保留文字布局。
+- 所有屏幕都从有焦点的控件开始；打开和关闭确认弹窗时保留焦点。
+- `GAMESBOOM_REDUCED_MOTION=1` 或 `FLASH_REDUCED_MOTION=1` 时，`motion_reduced()` 直接跳至最终布局，不做焦点过渡。
+- 页面切换不强制延迟；收回 SDL_GL 上下文后返回 Ruffle 的 poll 钩子，不使用第二块 DRM 设备。
+- 图标是一套 16×16 线性路径，统一在 `menu-theme.h` 绘制；不依赖额外图片文件。
+- 旧版 `overlay/ui-kit.h` 的通用面板/进度/键帽函数仍可供其他页面复用，但新首页和指针页直接使用当前 token 与节奏。
 
+## 5. 验证记录
 
-## Galaxy visual refresh (0.4.0-alpha.20)
+- `python3 tools/validate.py` 通过；
+- `SDL_VIDEODRIVER=dummy python3 -m unittest discover -s tests -q`：21 项通过（含新增 `tests/test_console_navigation.py`）；
+- `gcc ... overlay/test-menu-pages.c` 在宿主渲染了 640×480 与 1024×768、中文与英文页面；这些是宿主软件渲染，不是设备截图；
+- 交叉编译：`overlay/build-quick-menu.sh` 成功产出 AArch64 `prebuilt/quick-menu.so`，最高 GLIBC 需求 2.27；
+- ROCKNIX 192.168.100.131 / R36S 实际合成器捕获了 640×480 的 FN 首页、映射页、键盘页和指针页；使用合成 evdev 输入完成三动作绑定保存/重载、移除第三动作和指针速度调整，截图见 `docs/images/rocknix-131-fn-*.png`；
+- **未完成**：实体手柄按键手感、所有游戏的完整可玩性、全场景菜单延迟和缩略图捕获。不能把上述结果写成全部稳定通过。
 
-- Palette follows Uiverse Galaxy language: deep-space near-black backgrounds
-  with violet/pink/cyan radial glows, dark glass cards, violet primary accent,
-  soft lavender text, pill-shaped footer hints and rounded icon tiles.
-- Background is cached as a tiny 96x72 texture and stretched; no per-frame
-  gradient cost.
-- All coordinates/discs scale with `ui_density`, verified at 640x480 (R36S)
-  and 1024x768 (NGP45HT).
+## 6. 截图生成
+
+```sh
+# Overlay pages (host SDL2/SDL2_ttf + Noto CJK)
+cc -std=gnu11 -O2 -Ioverlay overlay/test-menu-pages.c \
+   /usr/lib/x86_64-linux-gnu/libSDL2-2.0.so.0 \
+   ... -o /tmp/test-menu-pages
+SDL_VIDEODRIVER=dummy /tmp/test-menu-pages 640 /tmp/out
+
+# Navigation graph test
+cc -std=c11 -Wall -Wextra -Werror overlay/test-console-navigation.c -o /tmp/console-nav
+/tmp/console-nav
+```
+
+设备截图来自 ROCKNIX 合成器抓取，仅用于展示当前 UI 事实；发布前应重新依 `compat/results.json` 核对。
