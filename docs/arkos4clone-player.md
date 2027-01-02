@@ -62,3 +62,14 @@ tail -n 20 /roms/gamesboom_flash-data/games/*/session.log
 新刷的 ArkOS4Clone 官方 rootfs 可能没有启动 sshd；`ping` 通但 22 端口拒绝连接时，
 可在掌机 ES 的联网/共享菜单开启 SSH，或在卡上启用 `ssh.service`。默认用户 `ark`，
 首次使用后请修改默认密码。
+
+
+## 2027-01-02：优先使用 `ruffle-native-turbo`
+
+`player/ruffle-native-turbo`（SHA-256
+`2f427aa5ee0d38801cf7c735604ab8770ce5ae9d069d84d7a39db09a10c4c056`，最高 GLIBC 2.30）
+在键盘事件播放器基础上加入 FN 菜单恢复时钟、静音 2×/4× 快进、2× MSAA 默认值和
+无画面时的短暂休眠。`launch.py` 先找它，再回落 `ruffle-native-keys` 或卡上自带
+`ruffle-native.aarch64`；只有 turbo 播放器会收到 `GAMESBOOM_TURBO=1` 和独立会话的
+快进状态文件路径。两枚补丁播放器都随 ArkOS / ArkOS4Clone 包发布；旧文件保留以便
+单组件回退。隔离 ROCKNIX 试验与未验证项见 `docs/fast-forward.md`。

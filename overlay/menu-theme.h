@@ -122,6 +122,12 @@ static void icon(SDL_Renderer *r, int kind, int x, int y, int S) {
         seg(r, x, y, 8, 13, 5, 10); seg(r, x, y, 5, 10, 2, 10); seg(r, x, y, 2, 10, 2, 6);
         ring(r, x, y, 9, 8, 4.5f, -48, 48);
         break;
+    case 11: {
+        static const float first[] = {1,2, 6.2f,8, 1,14};
+        static const float second[] = {7,2, 12.2f,8, 7,14};
+        poly(r, x, y, first, 6); poly(r, x, y, second, 6);
+        break;
+    }
     }
 }
 static const char *game_title(void) {

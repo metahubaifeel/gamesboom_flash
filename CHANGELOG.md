@@ -3,6 +3,44 @@
 All notable changes to Gamesboom Flash are documented here. Versions follow
 [Semantic Versioning](https://semver.org/) with pre-release identifiers.
 
+## [0.4.0-alpha.22] - 2027-01-02
+
+### Added
+
+- Session-only 2×/4× fast-forward on the Device tab of the native FN menu,
+  with a persistent corner arrow badge while active and audio output muted
+  while the mixer keeps consuming. The launcher enables it only for the new
+  `player/ruffle-native-turbo`; `ruffle-native-keys` and stock players stay as
+  explicit fallbacks without the feature.
+- New `ruffle-native-turbo` AArch64 player (GLIBC ≤ 2.30) with keyboard event
+  forwarding, menu clock reset (`GBRS`), fast-forward file polling with
+  validation, default 2× MSAA and a short 2 ms idle sleep when no frame is
+  presented. Source parser and host tests: `native/fast_forward.rs`,
+  `overlay/test-menu-pages.c`, `tests/test_launcher.py`.
+
+### Fixed / measured in an isolated trial
+
+- RK3326 ROCKNIX title-screen trial with dummy audio and a virtual controller:
+  menu opened, Device → Fast-forward → 2× closed and produced
+  `[fast-forward] 2x` / `audio muted` plus the compositor badge. An 8-second
+  average CPU window measured 100% on the earlier High build and 59.7% at
+  Medium with the idle sleep; not a single-variable benchmark or a combat FPS
+  claim.
+- A tried 1× MSAA setting rendered a blank frame with a visible cursor on the
+  Wayland test unit and is deliberately not offered. Physical controls and
+  long sessions on ArkOS4Clone/NGP45HT remain unverified.
+- The isolated trial installed the final player/menu/launcher onto the
+  ROCKNIX `.131` test card with backups under
+  `/storage/.cache/gamesboom-ui-backups/`; existing games, profiles and saves
+  were not replaced.
+
+### Documentation
+
+- Added `docs/fast-forward.md`, updated player notes, manual, feature lists
+  and the release asset manifest. Promoted the project in `r36s.space`,
+  `r36s.store`, `jjb.gamesboom.shop` and `ethanyeang.me` with labelled
+  device captures and evidence boundaries.
+
 ## [0.4.0-alpha.21] - 2027-01-02
 
 ### Changed

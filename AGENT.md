@@ -13,13 +13,13 @@
 ## 1. 选择最新发布包
 
 GitHub 发布页：<https://github.com/metahubaifeel/gamesboom_flash/releases>
-当前测试版：`v0.4.0-alpha.21`（下载文件名中的版本与页面一致）：
+当前测试版：`v0.4.0-alpha.22`（下载文件名中的版本与页面一致）：
 
-- **ROCKNIX R36S**：`gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip`
-- **ArkOS4Clone R36S**：`gamesboom_flash-0.4.0-alpha.21-arkos4clone.zip`
-- **ArkOS R36S**：`gamesboom_flash-0.4.0-alpha.21-arkos.zip`
-- **桌面**：`gamesboom_flash-0.4.0-alpha.21-linux.zip` / `-windows.zip` / `-macos.zip`
-- **源码**：`gamesboom_flash-0.4.0-alpha.21-source.zip`
+- **ROCKNIX R36S**：`gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip`
+- **ArkOS4Clone R36S**：`gamesboom_flash-0.4.0-alpha.22-arkos4clone.zip`
+- **ArkOS R36S**：`gamesboom_flash-0.4.0-alpha.22-arkos.zip`
+- **桌面**：`gamesboom_flash-0.4.0-alpha.22-linux.zip` / `-windows.zip` / `-macos.zip`
+- **源码**：`gamesboom_flash-0.4.0-alpha.22-source.zip`
 
 下载后可用 `SHA256SUMS` 核对。不要下载或分发包含 SWF / ROM 的第三方归档。
 
@@ -30,7 +30,7 @@ GitHub 发布页：<https://github.com/metahubaifeel/gamesboom_flash/releases>
 在掌机上（SSH `root@设备IP`）：
 
 ```sh
-unzip gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip -d /tmp/gbf
+unzip gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip -d /tmp/gbf
 sudo bash /tmp/gbf/gamesboom_flash/install-rocknix.sh
 sudo systemctl restart essway.service
 ```
@@ -38,7 +38,7 @@ sudo systemctl restart essway.service
 离线读卡器（假设 STORAGE 挂载在 `/media/$USER/STORAGE`）：
 
 ```sh
-unzip gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip -d /tmp/gbf
+unzip gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip -d /tmp/gbf
 sudo ROCKNIX_STORAGE_ROOT=/media/$USER/STORAGE \
   bash /tmp/gbf/gamesboom_flash/install-rocknix.sh
 sync

@@ -10,6 +10,7 @@ void SDL_GL_SwapWindow(SDL_Window *window){
         if(SDL_TICKS_PASSED(SDL_GetTicks(),osd_until)){osd_until=0;osd_percent=-1;}
         else if(osd_percent>=0 && window)draw_volume_osd(window);
     }
+    if(fast_forward>1 && window)draw_turbo_osd(window);
 #endif
     next(window);shown_frames++;
 }

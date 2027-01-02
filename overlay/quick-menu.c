@@ -126,6 +126,20 @@ static int bright_set(int v){
 /* System volume through fixed amixer control names (no user input enters shell). */
 static int volume=-1,osd_percent=-1,osd_from=0,osd_to=0;
 static Uint32 osd_until,osd_start;
+/* Session-only emulator-style speed control. The player validates the request. */
+static int fast_forward=1;
+static bool turbo_available(void){const char *e=getenv("GAMESBOOM_TURBO");return e && e[0]=='1' && e[1]==0;}
+static int turbo_next(int speed){return speed==1?2:(speed==2?4:1);}
+static bool turbo_write(int speed){
+ const char *path=getenv("GAMESBOOM_TURBO_FILE");
+ if(!path || !*path || speed<1 || speed>4)return false;
+ char tmp[PATH_MAX*2];if(snprintf(tmp,sizeof(tmp),"%s.tmp",path)>=(int)sizeof(tmp))return false;
+ FILE *f=fopen(tmp,"w");if(!f)return false;
+ bool good=fprintf(f,"%d\n",speed)>0 && fflush(f)==0 && fsync(fileno(f))==0;
+ if(fclose(f)!=0)good=false;
+ if(!good || rename(tmp,path)!=0){unlink(tmp);return false;}
+ return true;
+}
 static char volume_ctrl[32]="";
 static int vol_fd=-1,vol_pending=0,vol_before=-1;
 static Uint32 vol_due;
@@ -243,7 +257,7 @@ static void osd_disc(int w,int h,int cx,int cy,int rad,float cr,float cg,float c
   p_glScissor(cx-(int)dx,h-(cy+dy)-1,rw,1);p_glClearColor(cr,cg,cb,1.0f);p_glClear(0x4000);
  }
 }
-static void draw_volume_osd(SDL_Window *win){
+static bool osd_gl_ready(void){
  if(!p_glGetIntegerv){
   p_glGetIntegerv=(gl_getiv_f)SDL_GL_GetProcAddress("glGetIntegerv");
   p_glGetBooleanv=(gl_getbv_f)SDL_GL_GetProcAddress("glGetBooleanv");
@@ -257,8 +271,29 @@ static void draw_volume_osd(SDL_Window *win){
   p_glClearColor=(gl_clearcolor_f)SDL_GL_GetProcAddress("glClearColor");
   p_glClear=(gl_uint_f)SDL_GL_GetProcAddress("glClear");
  }
- if(!p_glGetIntegerv||!p_glScissor||!p_glClearColor||!p_glClear||!p_glEnable||!p_glDisable||
-    !p_glBindFramebuffer||!p_glColorMask||!p_glGetBooleanv||!p_glGetFloatv||!p_glIsEnabled||!p_glGetIntegerv)return;
+ return p_glGetIntegerv&&p_glScissor&&p_glClearColor&&p_glClear&&p_glEnable&&p_glDisable&&
+        p_glBindFramebuffer&&p_glColorMask&&p_glGetBooleanv&&p_glGetFloatv&&p_glIsEnabled;
+}
+/* Persistent corner badge during fast-forward: two or four arrows, no timer. */
+static void draw_turbo_osd(SDL_Window *win){
+ if(fast_forward<=1 || !osd_gl_ready())return;
+ int w=640,h=480;SDL_GetWindowSize(win,&w,&h);if(w<1||h<1)return;
+ int fbo=0,sc[4]={0,0,w,h};unsigned char mask[4]={1,1,1,1};float clear[4]={0,0,0,1};
+ p_glGetIntegerv(0x8CA6,&fbo);p_glGetIntegerv(0x0C10,sc);p_glGetBooleanv(0x0C23,mask);p_glGetFloatv(0x0C22,clear);
+ unsigned char sc_on=p_glIsEnabled(0x0C11);
+ p_glBindFramebuffer(0x8D40,0);p_glEnable(0x0C11);p_glColorMask(1,1,1,1);
+ int bw=22+fast_forward*16,bx=w-bw-14,by=14;
+ osd_rect(w,h,bx,by,bw,28,0.07f,0.08f,0.10f);
+ for(int i=0;i<fast_forward;i++){
+  int x=bx+10+i*15;
+  for(int dy=-6;dy<=6;dy++){int rw=(6-abs(dy))*2+2;osd_rect(w,h,x,by+14+dy,rw,1,0.94f,0.45f,0.16f);}
+ }
+ p_glBindFramebuffer(0x8D40,(unsigned)fbo);p_glScissor(sc[0],sc[1],sc[2],sc[3]);
+ p_glClearColor(clear[0],clear[1],clear[2],clear[3]);p_glColorMask(mask[0],mask[1],mask[2],mask[3]);
+ if(sc_on)p_glEnable(0x0C11);else p_glDisable(0x0C11);
+}
+static void draw_volume_osd(SDL_Window *win){
+ if(!osd_gl_ready())return;
  int w=640,h=480;SDL_GetWindowSize(win,&w,&h);if(w<1||h<1)return;
  Uint32 now=SDL_GetTicks();
  float t=osd_start?(float)(now-osd_start)/180.0f:1.0f;if(t<0)t=0;if(t>1)t=1;
@@ -753,24 +788,28 @@ static bool paint_status_line(SDL_Renderer *r,TTF_Font *small,const char *status
     return ui_text_fit(r,small,34,406,586,warn?UI_WARN:UI_TEXT2,status);
 }
 static const char *home_name(int i){
+    if(i==HOME_FF)return I18N("overlay.fast_forward");
     static const char *keys[]={"overlay.controls","overlay.stick_pointer_test","overlay.mouse_pointer_2","overlay.brightness","overlay.volume","overlay.back_up_saves","overlay.restore_saves","overlay.language","overlay.save_settings","overlay.resume_game","overlay.quit_game_3"};
     if(i<0||i>=HOME_ROWS)return "";
     return I18N(keys[i]);
 }
 static const char *home_nav(int i){
+    if(i==HOME_FF)return I18N("overlay.fast_forward");
     static const char *keys[]={"overlay.controls","overlay.stick_test","overlay.pointer_2","overlay.brightness","overlay.volume","overlay.back_up","overlay.restore","overlay.language","overlay.save","overlay.resume_3","overlay.quit"};
     if(i<0||i>=HOME_ROWS)return "";
     return I18N(keys[i]);
 }
 static int home_icon(int i){
-    static const int map[]={0,8,1,2,10,3,4,9,5,6,7};
+    static const int map[]={0,8,1,2,10,3,4,9,5,6,7,11};
     return (i>=0&&i<HOME_ROWS)?map[i]:0;
 }
 static const char *home_eyebrow(int i){
+    if(i==HOME_FF)return I18N("overlay.performance");
     static const char *keys[]={"overlay.controls_2","overlay.calibration","overlay.pointer_3","overlay.display","overlay.audio","overlay.saves","overlay.saves","overlay.language_2","overlay.session","overlay.session","overlay.session"};
     return (i>=0&&i<HOME_ROWS)?I18N(keys[i]):"";
 }
 static void home_desc(int i,const char **a,const char **b){
+    if(i==HOME_FF){*a=I18N("overlay.fast_forward");*b=I18N("overlay.fast_forward_help");return;}
     static const char *k1[][2]={{"overlay.edit_24_controls","overlay.keyboard_mouse_and_turbo"},{"overlay.live_axes_and_button_test","overlay.tune_deadzone_curve_and_clicks"},{"overlay.choose_what_moves_the_pointer","overlay.off_left_right_stick_or_d_pad"},{"overlay.adjust_backlight_instantly","overlay.left_right_changes_one_step"},{"overlay.system_volume_0_100","overlay.hardware_keys_show_the_same_osd"},{"overlay.copy_and_verify_save_files","overlay.not_an_emulator_save_state"},{"overlay.backs_up_current_saves_first","overlay.applies_on_next_launch"},{"overlay.switch_between_english","overlay.saved_with_your_settings"},{"overlay.save_controls_pointer","overlay.stick_and_turbo_for_this_game"},{"overlay.close_the_menu_and_resume","overlay.unsaved_changes_are_discarded"},{"overlay.close_the_game_and_return","overlay.select_start_works_in_game_too"}};
     if(i<0||i>=HOME_ROWS)i=0;
     *a=I18N(k1[i][0]);*b=I18N(k1[i][1]);
@@ -1268,6 +1307,15 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                     (b==SDL_CONTROLLER_BUTTON_DPAD_LEFT || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)){
                 ui_en=!ui_en;snprintf(action_notice,sizeof(action_notice),"%s",I18N("overlay.language_english"));notice=action_notice;
             }
+            else if(page==HOME && row==HOME_FF &&
+                    (b==SDL_CONTROLLER_BUTTON_DPAD_LEFT || b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT)){
+                if(!turbo_available())notice=I18N("overlay.fast_forward_needs_player");
+                else{
+                    int next=b==SDL_CONTROLLER_BUTTON_DPAD_RIGHT?turbo_next(fast_forward):turbo_next(turbo_next(fast_forward));
+                    if(turbo_write(next)){fast_forward=next;snprintf(action_notice,sizeof(action_notice),I18N("overlay.game_speed_d"),next);notice=action_notice;}
+                    else notice=I18N("overlay.fast_forward_write_failed");
+                }
+            }
 #endif
 #ifdef NGP_FREE_KEYS
             else if(page==BINDINGS && b==slots[0]){focus=focus_vk(draft[row]&255);page=KEYBOARD;}
@@ -1322,6 +1370,14 @@ static int modal(SDL_Event *out,SDL_JoystickID joy){
                 }
                 else if(row==HOME_VOLUME){
                     notice=I18N("overlay.left_right_adjusts_volume_live");
+                }
+                else if(row==HOME_FF){
+                    if(!turbo_available())notice=I18N("overlay.fast_forward_needs_player");
+                    else{
+                        int next=turbo_next(fast_forward);
+                        if(turbo_write(next)){fast_forward=next;snprintf(action_notice,sizeof(action_notice),I18N("overlay.game_speed_d"),next);notice=action_notice;}
+                        else notice=I18N("overlay.fast_forward_write_failed");
+                    }
                 }
                 else if(row==HOME_EXIT){
                     page=EXIT_CONFIRM;row=0;

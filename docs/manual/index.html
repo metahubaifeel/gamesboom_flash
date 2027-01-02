@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Gamesboom Flash 安装与使用手册</title>
+  <title>Gamesboom Flash 使用手册</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -96,14 +96,17 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+<header id="title-block-header">
+<h1 class="title">Gamesboom Flash 使用手册</h1>
+</header>
 <h1 id="gamesboom-flash-安装与使用手册">Gamesboom Flash
 安装与使用手册</h1>
-<p><strong>版本：0.4.0-alpha.21（测试版）</strong> 项目主页：<a
+<p><strong>版本：0.4.0-alpha.22（测试版）</strong> 项目主页：<a
 href="https://github.com/metahubaifeel/gamesboom_flash"
 class="uri">https://github.com/metahubaifeel/gamesboom_flash</a>
 下载页面：<a
-href="https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21"
-class="uri">https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21</a></p>
+href="https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.22"
+class="uri">https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.22</a></p>
 <blockquote>
 <p>本手册覆盖 R36S（RK3326）上的 ArkOS4Clone / ArkOS / ROCKNIX 包，以及
 Windows / macOS / Linux 桌面启动器。安装包<strong>不包含</strong>游戏
@@ -138,17 +141,17 @@ SWF、ROM、BIOS、存档或字体；请使用你合法拥有的游戏文件。<
 <tbody>
 <tr>
 <td>R36S · ROCKNIX</td>
-<td><code>gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip</code></td>
+<td><code>gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip</code></td>
 <td>包含 Ruffle Handheld 运行时与补丁播放器</td>
 </tr>
 <tr>
 <td>R36S · ArkOS4Clone</td>
-<td><code>gamesboom_flash-0.4.0-alpha.21-arkos4clone.zip</code></td>
+<td><code>gamesboom_flash-0.4.0-alpha.22-arkos4clone.zip</code></td>
 <td>使用包内补丁播放器；沿用卡上现有运行时</td>
 </tr>
 <tr>
 <td>R36S · ArkOS</td>
-<td><code>gamesboom_flash-0.4.0-alpha.21-arkos.zip</code></td>
+<td><code>gamesboom_flash-0.4.0-alpha.22-arkos.zip</code></td>
 <td>需要卡上已有 Ruffle Handheld 运行时</td>
 </tr>
 <tr>
@@ -159,7 +162,7 @@ SWF、ROM、BIOS、存档或字体；请使用你合法拥有的游戏文件。<
 </tr>
 <tr>
 <td>源码</td>
-<td><code>gamesboom_flash-0.4.0-alpha.21-source.zip</code></td>
+<td><code>gamesboom_flash-0.4.0-alpha.22-source.zip</code></td>
 <td>源码、构建脚本与校验清单</td>
 </tr>
 <tr>
@@ -260,7 +263,7 @@ EmulationStation。</li>
 <ul>
 <li><strong>游戏</strong>：继续游戏、备份进度、还原进度、退出。</li>
 <li><strong>操作</strong>：按键映射、鼠标指针、摇杆与指针测试、保存设置。</li>
-<li><strong>设备</strong>：屏幕亮度、音量、界面语言。</li>
+<li><strong>设备</strong>：屏幕亮度、音量、界面语言、游戏快进。</li>
 </ul>
 <p>焦点行会展开显示动作提示；右侧面板显示当前游戏的实际键位、存档示意图或数值条。切换组后再回来会记住上次焦点。</p>
 <h3 id="按键映射">按键映射</h3>
@@ -297,20 +300,35 @@ EmulationStation。</li>
 <li>音量：每次调整 5%，并显示系统音量 OSD；实体音量键可触发底部 OSD
 条。</li>
 </ul>
+<h3 id="快进补丁播放器">快进（补丁播放器）</h3>
+<ul>
+<li>FN → <strong>设备</strong> → <strong>快进</strong>，按
+<strong>A</strong> 或左右方向在 <code>1× → 2× → 4× → 1×</code> 切换，按
+<strong>B</strong> 回到游戏。</li>
+<li>快进时 DSP 静音，右上角显示橙色 <code>▸▸</code> / <code>▸▸▸▸</code>
+标记；每次启动恢复 1×。</li>
+<li>这是游戏时钟加速，不是跳关或即时存档。需要包内的
+<code>player/ruffle-native-turbo</code>；旧播放器或卡上自带播放器不显示可用快进。</li>
+</ul>
 <h3 id="界面语言">界面语言</h3>
 <p>设备组内切换中文 / English，并写入当前游戏
 profile；不会修改系统全局语言。</p>
 <h2 id="日志与排错">8. 日志与排错</h2>
 <p>每次启动日志位于：</p>
 <pre><code>&lt;ROM&gt;/gamesboom_flash-data/games/&lt;sha256&gt;/session.log</code></pre>
-<p>正常情况下可见
-<code>player=ruffle-native-keys</code>、<code>[quick-menu] FN listener active</code>；打开
-FN 时可见 <code>[quick-menu] opened</code>。常见问题：</p>
+<p>正常情况下可见 <code>player=ruffle-native-turbo</code>（旧包可能为
+<code>player=ruffle-native-keys</code>）、<code>[quick-menu] FN listener active</code>；打开
+FN 时可见 <code>[quick-menu] opened</code>。快进切换会记录
+<code>[fast-forward] 2x</code> / <code>audio muted</code>，回到 1×
+会显示 <code>audio restored</code>。常见问题：</p>
 <ul>
 <li><strong>FN 不打开</strong>：确认在游戏画面中按的是 Guide/FN
 映射键；看日志最后几行是否出现字体、映射或 OOM 信息。</li>
 <li><strong>从菜单继续时崩溃</strong>：确保使用当前包，不要混用旧
 <code>quick-menu.so</code> 与旧播放器。</li>
+<li><strong>黑屏但能看到鼠标指针</strong>：先退出并保留日志；记录系统、游戏、播放器名称和是否设置过
+<code>FLASH_STAGE_QUALITY</code>。开发中 1× MSAA 曾在 ROCKNIX Wayland
+出现同样现象，现已不提供该档位；更新包默认 2× MSAA。</li>
 <li><strong>大 SWF 慢</strong>：RK3326 上首次加载 30MB 级 SWF
 可能接近一分钟；确认没有同时运行两个播放器。</li>
 <li><strong>play 无响应</strong>：检查 Ruffle 是否支持该 SWF 的 AVM/AIR

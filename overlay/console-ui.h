@@ -48,6 +48,7 @@ static bool console_frame_due(Uint32 now){
 static const char *console_action_hint(int action){
     if(action==HOME_BRIGHT || action==HOME_VOLUME)return TR("← → 即时调整","← → Adjust live");
     if(action==HOME_LANG)return TR("← → 切换语言","← → Change language");
+    if(action==HOME_FF)return TR("A / ← → 切换速度","A / ← → Change speed");
     if(action==HOME_BIND)return TR("A 编辑按键","A Edit controls");
     if(action==HOME_POINTER)return TR("A 选择来源与速度","A Source & speed");
     if(action==HOME_STICK)return TR("A 打开实测","A Live test");
@@ -92,6 +93,16 @@ static bool console_context(SDL_Renderer *r,TTF_Font *f,TTF_Font *small,int acti
         ok=text(r,small,330,162,UI_MUTED,TR("界面语言","INTERFACE LANGUAGE"));
         ok=ok&&text(r,large,330,207,UI_TEXT,ui_en?"English":"简体中文");
         ok=ok&&text(r,f,330,285,UI_MUTED,ui_en?"简体中文":"English");
+    }else if(action==HOME_FF){
+        ok=text(r,small,330,162,UI_MUTED,TR("游戏速度","GAME SPEED"));
+        if(!turbo_available()){
+            ok=ok&&text(r,large,330,207,UI_MUTED,TR("不可用","Unavailable"));
+            ok=ok&&ui_text_wrap(r,small,330,286,270,23,UI_TEXT2,TR("当前播放器不支持快进，请同步更新播放器与菜单","This player does not support fast-forward; update player and menu together"),2);
+        }else{
+            const char *name=fast_forward==1?TR("正常  1×","Normal  1×"):fast_forward==2?TR("快进  2×","Fast  2×"):TR("快进  4×","Fast  4×");
+            ok=ok&&text(r,large,330,207,fast_forward>1?UI_ACCENT:UI_TEXT,name);
+            ok=ok&&ui_text_wrap(r,small,330,286,270,23,UI_TEXT2,TR("快进时静音；加速游戏帧与计时器，不是跳关。每次启动恢复 1×","Mutes audio while fast; speeds game frames and timers, not a skip. Resets to 1× next launch"),3);
+        }
     }else if(action==HOME_POINTER){
         ok=text(r,small,330,162,UI_MUTED,TR("指针输入","POINTER INPUT"));
         ok=ok&&text(r,f,330,207,UI_TEXT,ui_source_name(draft_src));

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21"><img alt="Release" src="https://img.shields.io/badge/release-0.4.0--alpha.21-deea7e"></a>
+  <a href="https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.22"><img alt="Release" src="https://img.shields.io/badge/release-0.4.0--alpha.22-deea7e"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-68756c"></a>
   <a href="compat/results.json"><img alt="Compatibility" src="https://img.shields.io/badge/compatibility-alpha%20testers%20wanted-deea7e"></a>
   <a href="https://github.com/metahubaifeel/gamesboom_flash/issues"><img alt="Issues" src="https://img.shields.io/badge/issues-welcome-68756c"></a>
@@ -23,6 +23,7 @@
 - **每个游戏独立配置**：24 个物理控制行，每行可同时触发 1–3 个键盘键或鼠标动作；默认 **A = J + 鼠标左键**，长按可设定连发。
 - **掌机也能操作 Flash 的鼠标游戏**：左摇杆 / 右摇杆 / 十字键可切为鼠标指针，支持死区、响应曲线和 50%–300% 指针速度。
 - **FN 游戏内控制台**：不退出游戏，按 **FN / Guide** 打开菜单。首页分成「游戏 / 操作 / 设备」三组，选中项展开，右侧实时显示对应键位、进度文件或音量/亮度。
+- **2× / 4× 快进（实验性）**：FN → 设备页切换游戏速度，快进时静音并显示右上角箭头标记；每次启动恢复 1×，不是跳关或即时存档。新播放器还默认 2× MSAA 并在无新画面时休眠。
 - **保存不靠运气**：保存的是完整存档目录的带校验备份，而不是模拟器即时存档；还原先确认、再在下次启动前生效。
 - **中英文与低动效开关**：界面中英双语；`GAMESBOOM_REDUCED_MOTION=1` 可关闭动效。
 
@@ -58,22 +59,22 @@
 
 ### 1. 下载对应压缩包
 
-前往 [v0.4.0-alpha.21 发布页](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21)：
+前往 [v0.4.0-alpha.22 发布页](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.22)：
 
 | 系统 | 文件 |
 |---|---|
-| R36S · ROCKNIX | `gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip` |
-| R36S · ArkOS4Clone | `gamesboom_flash-0.4.0-alpha.21-arkos4clone.zip` |
-| R36S · ArkOS | `gamesboom_flash-0.4.0-alpha.21-arkos.zip` |
-| 桌面 Linux / Windows / macOS | `gamesboom_flash-0.4.0-alpha.21-linux.zip` / `-windows.zip` / `-macos.zip` |
-| 源码与全部文件清单 | `gamesboom_flash-0.4.0-alpha.21-source.zip`、`SHA256SUMS` |
+| R36S · ROCKNIX | `gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip` |
+| R36S · ArkOS4Clone | `gamesboom_flash-0.4.0-alpha.22-arkos4clone.zip` |
+| R36S · ArkOS | `gamesboom_flash-0.4.0-alpha.22-arkos.zip` |
+| 桌面 Linux / Windows / macOS | `gamesboom_flash-0.4.0-alpha.22-linux.zip` / `-windows.zip` / `-macos.zip` |
+| 源码与全部文件清单 | `gamesboom_flash-0.4.0-alpha.22-source.zip`、`SHA256SUMS` |
 
 ### 2. ROCKNIX（R36S）
 
 在掌机终端里：
 
 ```sh
-unzip gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip -d /tmp/gbf
+unzip gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip -d /tmp/gbf
 sudo bash /tmp/gbf/gamesboom_flash/install-rocknix.sh
 sudo systemctl restart essway.service
 ```

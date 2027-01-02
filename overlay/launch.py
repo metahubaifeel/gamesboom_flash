@@ -68,7 +68,9 @@ def find_player(movie, root, multi):
     if override:
         candidates.append(Path(override))
     # The stock gamepad frontend may ignore SDL keyboard edges entirely.
-    # Prefer the optional keyboard-capable build installed on this card only.
+    # Prefer the keyboard + fast-forward player; fall back to the earlier
+    # keyboard-only component without advertising unsupported features.
+    candidates.append(root / "gamesboom_flash/player/ruffle-native-turbo")
     candidates.append(root / "gamesboom_flash/player/ruffle-native-keys")
     suffix = "native_v020/ruffle-native.aarch64"
     multi_bin = "native_multifile/ruffle-native-multifile.aarch64"
@@ -420,10 +422,18 @@ def launch(args):
             "MALLOC_MMAP_THRESHOLD_": os.environ.get("GAMESBOOM_MALLOC_MMAP", "131072"),
             "PYTHONDONTWRITEBYTECODE": "1",
         })
-        if player.name == "ruffle-native-keys":
+        if player.name in ("ruffle-native-keys", "ruffle-native-turbo"):
             env["GAMESBOOM_RESUME_CLOCK"] = "1"
         else:
             env.pop("GAMESBOOM_RESUME_CLOCK", None)
+        if player.name == "ruffle-native-turbo":
+            # The menu only offers fast-forward with this explicit capability
+            # flag, so a partial menu update cannot promise unsupported control.
+            env["GAMESBOOM_TURBO"] = "1"
+            env["GAMESBOOM_TURBO_FILE"] = str(session / "fast-forward")
+        else:
+            env.pop("GAMESBOOM_TURBO", None)
+            env.pop("GAMESBOOM_TURBO_FILE", None)
         # Optional extra controller rows (e.g. another R36S pad revision).
         extra = os.environ.get("GAMESBOOM_EXTRA_CONTROLLER_CONFIG") or os.environ.get("JJF_EXTRA_CONTROLLER_CONFIG")
         if extra:

@@ -1,8 +1,8 @@
 # Gamesboom Flash 安装与使用手册
 
-**版本：0.4.0-alpha.21（测试版）**
+**版本：0.4.0-alpha.22（测试版）**
 项目主页：<https://github.com/metahubaifeel/gamesboom_flash>
-下载页面：<https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21>
+下载页面：<https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.22>
 
 > 本手册覆盖 R36S（RK3326）上的 ArkOS4Clone / ArkOS / ROCKNIX 包，以及 Windows / macOS / Linux 桌面启动器。安装包**不包含**游戏 SWF、ROM、BIOS、存档或字体；请使用你合法拥有的游戏文件。
 
@@ -19,11 +19,11 @@ Gamesboom Flash 是 Flash（SWF）游戏启动器：在 EmulationStation 顶层�
 
 | 设备 / 系统 | 下载文件 | 备注 |
 |---|---|---|
-| R36S · ROCKNIX | `gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip` | 包含 Ruffle Handheld 运行时与补丁播放器 |
-| R36S · ArkOS4Clone | `gamesboom_flash-0.4.0-alpha.21-arkos4clone.zip` | 使用包内补丁播放器；沿用卡上现有运行时 |
-| R36S · ArkOS | `gamesboom_flash-0.4.0-alpha.21-arkos.zip` | 需要卡上已有 Ruffle Handheld 运行时 |
+| R36S · ROCKNIX | `gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip` | 包含 Ruffle Handheld 运行时与补丁播放器 |
+| R36S · ArkOS4Clone | `gamesboom_flash-0.4.0-alpha.22-arkos4clone.zip` | 使用包内补丁播放器；沿用卡上现有运行时 |
+| R36S · ArkOS | `gamesboom_flash-0.4.0-alpha.22-arkos.zip` | 需要卡上已有 Ruffle Handheld 运行时 |
 | Windows / macOS / Linux | 对应的 `-windows.zip` / `-macos.zip` / `-linux.zip` | 需要 Python 3 和官方 Ruffle Desktop |
-| 源码 | `gamesboom_flash-0.4.0-alpha.21-source.zip` | 源码、构建脚本与校验清单 |
+| 源码 | `gamesboom_flash-0.4.0-alpha.22-source.zip` | 源码、构建脚本与校验清单 |
 | 校验 | `SHA256SUMS` | 下载后建议校验 |
 
 **RK3562 / NGP45HT 等**目前是实验适配，没有统一 ZIP。不要直接把 R36S 系统脚本套到不同系统的 RK3562 设备上。
@@ -112,7 +112,7 @@ python3 /storage/roms/gamesboom_flash/sync_gamelist.py /storage/roms
 
 - **游戏**：继续游戏、备份进度、还原进度、退出。
 - **操作**：按键映射、鼠标指针、摇杆与指针测试、保存设置。
-- **设备**：屏幕亮度、音量、界面语言。
+- **设备**：屏幕亮度、音量、界面语言、游戏快进。
 
 焦点行会展开显示动作提示；右侧面板显示当前游戏的实际键位、存档示意图或数值条。切换组后再回来会记住上次焦点。
 
@@ -141,6 +141,12 @@ python3 /storage/roms/gamesboom_flash/sync_gamelist.py /storage/roms
 - 亮度：设备入口中左右调整，写入后立即生效（取决于背光节点权限）。
 - 音量：每次调整 5%，并显示系统音量 OSD；实体音量键可触发底部 OSD 条。
 
+### 快进（补丁播放器）
+
+- FN → **设备** → **快进**，按 **A** 或左右方向在 `1× → 2× → 4× → 1×` 切换，按 **B** 回到游戏。
+- 快进时 DSP 静音，右上角显示橙色 `▸▸` / `▸▸▸▸` 标记；每次启动恢复 1×。
+- 这是游戏时钟加速，不是跳关或即时存档。需要包内的 `player/ruffle-native-turbo`；旧播放器或卡上自带播放器不显示可用快进。
+
 ### 界面语言
 
 设备组内切换中文 / English，并写入当前游戏 profile；不会修改系统全局语言。
@@ -153,10 +159,11 @@ python3 /storage/roms/gamesboom_flash/sync_gamelist.py /storage/roms
 <ROM>/gamesboom_flash-data/games/<sha256>/session.log
 ```
 
-正常情况下可见 `player=ruffle-native-keys`、`[quick-menu] FN listener active`；打开 FN 时可见 `[quick-menu] opened`。常见问题：
+正常情况下可见 `player=ruffle-native-turbo`（旧包可能为 `player=ruffle-native-keys`）、`[quick-menu] FN listener active`；打开 FN 时可见 `[quick-menu] opened`。快进切换会记录 `[fast-forward] 2x` / `audio muted`，回到 1× 会显示 `audio restored`。常见问题：
 
 - **FN 不打开**：确认在游戏画面中按的是 Guide/FN 映射键；看日志最后几行是否出现字体、映射或 OOM 信息。
 - **从菜单继续时崩溃**：确保使用当前包，不要混用旧 `quick-menu.so` 与旧播放器。
+- **黑屏但能看到鼠标指针**：先退出并保留日志；记录系统、游戏、播放器名称和是否设置过 `FLASH_STAGE_QUALITY`。开发中 1× MSAA 曾在 ROCKNIX Wayland 出现同样现象，现已不提供该档位；更新包默认 2× MSAA。
 - **大 SWF 慢**：RK3326 上首次加载 30MB 级 SWF 可能接近一分钟；确认没有同时运行两个播放器。
 - **play 无响应**：检查 Ruffle 是否支持该 SWF 的 AVM/AIR 特性；Ruffle 并非 100% 兼容全部 Flash 内容，请把报错与游戏名/大小提交到 Issue。
 - **光标不对**：确认只启用一个指针来源，并使用新包中的 `arrowcursor.so`。

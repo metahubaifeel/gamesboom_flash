@@ -27,6 +27,15 @@ int main(int argc,char **argv){
     setenv("FLASH_PILOT_FACE_PROFILE",speed_file,1);read_turbo();
     assert(fabsf(pointer_speed-1.10f)<.001f && fabsf(saved_pointer_speed-1.10f)<.001f);
     pointer_speed=saved_pointer_speed=1.f;unlink(speed_file);
+    /* Fast-forward is a validated session-only file request, never a profile field. */
+    char turbo_file[]="/tmp/gamesboom-turbo-test.XXXXXX";int turbo_fd=mkstemp(turbo_file);assert(turbo_fd>=0);close(turbo_fd);
+    setenv("GAMESBOOM_TURBO","1",1);setenv("GAMESBOOM_TURBO_FILE",turbo_file,1);
+    assert(turbo_available());
+    assert(turbo_next(1)==2 && turbo_next(2)==4 && turbo_next(4)==1);
+    assert(turbo_write(2));{FILE *tf2=fopen(turbo_file,"r");char tb[8]={0};assert(tf2 && fgets(tb,sizeof(tb),tf2) && !strcmp(tb,"2\n"));if(tf2)fclose(tf2);}
+    assert(turbo_write(4));{FILE *tf2=fopen(turbo_file,"r");char tb[8]={0};assert(tf2 && fgets(tb,sizeof(tb),tf2) && !strcmp(tb,"4\n"));if(tf2)fclose(tf2);}
+    assert(!turbo_write(0));
+    unsetenv("GAMESBOOM_TURBO");assert(!turbo_available());unsetenv("GAMESBOOM_TURBO_FILE");fast_forward=1;
     if(prior_profile){setenv("FLASH_PILOT_FACE_PROFILE",prior_profile,1);free(prior_profile);}else unsetenv("FLASH_PILOT_FACE_PROFILE");
     int combo=edit_member(draft[0],'U',false);
     assert(combo==('J'|(MOUSE_LEFT_ACTION<<8)|('U'<<16)));
@@ -79,6 +88,10 @@ int main(int argc,char **argv){
     snprintf(name,sizeof(name),"%s/home-lang.bmp",argv[2]);SDL_SaveBMP(out,name);
     assert(show_page(r,f,small,HOME,HOME_VOLUME,draft,st_active,true));
     snprintf(name,sizeof(name),"%s/home-volume.bmp",argv[2]);SDL_SaveBMP(out,name);
+    setenv("GAMESBOOM_TURBO","1",1);setenv("GAMESBOOM_TURBO_FILE",turbo_file,1);fast_forward=2;
+    assert(show_page(r,f,small,HOME,HOME_FF,draft,st_active,true));
+    snprintf(name,sizeof(name),"%s/home-fast-forward.bmp",argv[2]);SDL_SaveBMP(out,name);
+    unsetenv("GAMESBOOM_TURBO");unsetenv("GAMESBOOM_TURBO_FILE");fast_forward=1;unlink(turbo_file);
     /* Home actions in their real groups, plus non-blocking focus frames. */
     const int actions[]={HOME_BIND,HOME_POINTER,HOME_STICK,HOME_SAVE,HOME_BACKUP,HOME_RESTORE};
     const char *files[]={"home-controls","home-pointer","home-test","home-save","home-backup","home-restore"};

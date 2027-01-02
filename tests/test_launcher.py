@@ -203,6 +203,7 @@ class Fixture(unittest.TestCase):
                     installer = "install-rocknix.sh" if target == "rocknix-r36s" else "install-arkos.sh"
                     self.assertIn("gamesboom_flash/" + installer, names)
                     self.assertIn("gamesboom_flash/player/ruffle-native-keys", names)
+                    self.assertIn("gamesboom_flash/player/ruffle-native-turbo", names)
                     self.assertIn("gamesboom_flash/player/LICENSE.Ruffle-Handheld.txt", names)
                     if target == "rocknix-r36s":
                         self.assertIn("gamesboom_flash/vendor/rocknix/rufflehandheld/runtime/core/native_v020/ruffle-native.aarch64", names)
@@ -213,6 +214,22 @@ class Fixture(unittest.TestCase):
                     self.assertIn("gamesboom_flash/prebuilt/quick-menu.so", names)
                     self.assertIn("gamesboom_flash/prebuilt/arrowcursor.so", names)
                     self.assertIn("gamesboom_flash/player/ruffle-native-keys", names)
+                    self.assertIn("gamesboom_flash/player/ruffle-native-turbo", names)
+                    self.assertIn("gamesboom_flash/native/fast_forward.rs", names)
+
+    def test_fast_forward_capability_only_for_turbo_player(self):
+        for binary, enabled in (("ruffle-native-turbo", True), ("ruffle-native-keys", False)):
+            player = self.tmp / binary
+            player.write_text("#!/bin/sh\nenv | grep -E '^GAMESBOOM_(TURBO|RESUME_CLOCK|TURBO_FILE)='\nexit 0\n")
+            player.chmod(0o755)
+            env = dict(self.env)
+            env.pop("JJF_PLAYER", None); env["GAMESBOOM_PLAYER"] = str(player)
+            r = self.run_launch(self.movie, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            log = next((self.state / "games").glob("*/session.log")).read_text()
+            self.assertEqual("GAMESBOOM_TURBO=1" in log, enabled, log)
+            self.assertEqual("GAMESBOOM_TURBO_FILE=" in log, enabled, log)
+            self.assertIn("GAMESBOOM_RESUME_CLOCK=1", log)
 
     def test_prebuilt_overlay_abi_and_version_ceiling(self):
         so = ROOT / "prebuilt/quick-menu.so"
@@ -226,6 +243,11 @@ class Fixture(unittest.TestCase):
         self.assertTrue(all((int(a), int(b)) <= (2, 30) for a, b in versions), versions)
         dyn = subprocess.check_output(["readelf", "--dyn-syms", "-W", str(so)], text=True)
         self.assertNotIn("__isoc23_", dyn)
+        for name in ("player/ruffle-native-turbo", "player/ruffle-native-keys"):
+            player = ROOT / name
+            self.assertIn("AArch64", subprocess.check_output(["readelf", "-h", str(player)], text=True))
+            pv = re.findall(r"GLIBC_(\d+)\.(\d+)", subprocess.check_output(["readelf", "-V", str(player)], text=True))
+            self.assertTrue(pv and all((int(a), int(b)) <= (2, 30) for a, b in pv), pv)
         arrow = ROOT / "prebuilt/arrowcursor.so"
         ah = subprocess.check_output(["readelf", "-h", str(arrow)], text=True)
         self.assertIn("AArch64", ah)

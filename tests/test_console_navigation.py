@@ -19,4 +19,4 @@ class ConsoleNavigation(unittest.TestCase):
                             str(ROOT / "overlay/test-console-navigation.c"),
                             "-o", binary], check=True, capture_output=True)
             result = subprocess.run([binary], check=True, capture_output=True, text=True)
-            self.assertIn("all 11 actions reachable", result.stdout)
+            self.assertIn("all 12 actions reachable", result.stdout)

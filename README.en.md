@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21"><img alt="Release" src="https://img.shields.io/badge/release-0.4.0--alpha.21-deea7e"></a>
+  <a href="https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.22"><img alt="Release" src="https://img.shields.io/badge/release-0.4.0--alpha.22-deea7e"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-68756c"></a>
   <a href="compat/results.json"><img alt="Compatibility" src="https://img.shields.io/badge/compatibility-alpha%20testers%20wanted-deea7e"></a>
   <a href="https://github.com/metahubaifeel/gamesboom_flash/issues"><img alt="Issues" src="https://img.shields.io/badge/issues-welcome-68756c"></a>
@@ -23,6 +23,7 @@
 - **Per-game controls**: 24 physical controls, each able to send 1–3 keyboard or mouse actions; the default **A = J + left mouse**, with hold/latch turbo modes.
 - **Mouse-driven Flash on a gamepad**: left stick, right stick, or D-pad can drive the pointer, with deadzone, response curve, and 50–300% pointer speed.
 - **In-game FN console**: press **FN / Guide** without leaving the game. The home view is grouped into **Game / Controls / Device**; the focused row expands and the right pane previews controls, save files, or the value being adjusted.
+- **2× / 4× fast-forward (experimental)**: FN → Device cycles game speed, mutes audio and shows a corner arrow badge; resets to 1× each launch and is neither a skip nor a save state. The new player also defaults to 2× MSAA and sleeps when no new frame is due.
 - **Backups, not guesswork**: save-folder backups are copied with checksums; restore confirms first and applies before the next launch. It is not a save-state.
 
 ## Screens
@@ -57,22 +58,22 @@ See [`compat/results.json`](compat/results.json) for evidence and gaps. **Alpha 
 
 ### 1. Pick a package
 
-Open the [v0.4.0-alpha.21 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.21):
+Open the [v0.4.0-alpha.22 release](https://github.com/metahubaifeel/gamesboom_flash/releases/tag/v0.4.0-alpha.22):
 
 | System | Archive |
 |---|---|
-| R36S · ROCKNIX | `gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip` |
-| R36S · ArkOS4Clone | `gamesboom_flash-0.4.0-alpha.21-arkos4clone.zip` |
-| R36S · ArkOS | `gamesboom_flash-0.4.0-alpha.21-arkos.zip` |
-| Desktop Linux / Windows / macOS | `gamesboom_flash-0.4.0-alpha.21-linux.zip` / `-windows.zip` / `-macos.zip` |
-| Source and manifests | `gamesboom_flash-0.4.0-alpha.21-source.zip`, `SHA256SUMS` |
+| R36S · ROCKNIX | `gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip` |
+| R36S · ArkOS4Clone | `gamesboom_flash-0.4.0-alpha.22-arkos4clone.zip` |
+| R36S · ArkOS | `gamesboom_flash-0.4.0-alpha.22-arkos.zip` |
+| Desktop Linux / Windows / macOS | `gamesboom_flash-0.4.0-alpha.22-linux.zip` / `-windows.zip` / `-macos.zip` |
+| Source and manifests | `gamesboom_flash-0.4.0-alpha.22-source.zip`, `SHA256SUMS` |
 
 ### 2. ROCKNIX (R36S)
 
 On the handheld:
 
 ```sh
-unzip gamesboom_flash-0.4.0-alpha.21-rocknix-r36s.zip -d /tmp/gbf
+unzip gamesboom_flash-0.4.0-alpha.22-rocknix-r36s.zip -d /tmp/gbf
 sudo bash /tmp/gbf/gamesboom_flash/install-rocknix.sh
 sudo systemctl restart essway.service
 ```

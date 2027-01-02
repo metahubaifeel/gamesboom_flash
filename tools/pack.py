@@ -31,7 +31,7 @@ OVERLAY = (
     "theme/ui/icons/gamesboom-mark.svg",
 )
 ARKOS_PLAYER_FILES = (
-    "player/ruffle-native-keys", "player/LICENSE.Ruffle-Handheld.txt",
+    "player/ruffle-native-keys", "player/ruffle-native-turbo", "player/LICENSE.Ruffle-Handheld.txt",
 )
 PRESERVE_PREFIXES = ("theme/", "presets/", "player/")
 DESKTOP_FILES = (
@@ -48,6 +48,7 @@ SOURCE_EXTRA = (
     "overlay/test-keycap-owners.c", "overlay/test-progress-backups.sh",
     "overlay/arrowcursor.c", "overlay/rotate-boot-logo.sh", "overlay/install-card-extras.sh",
     "overlay/ui-kit.h", "overlay/cursor-assets.h", "overlay/motion.h", "overlay/locales.generated.h",
+    "native/fast_forward.rs", "docs/fast-forward.md",
     "ui_kit.py", "handheld.py", "screen.py", "tests/test_ui.py",
     "overlay/sync_gamelist.py", "overlay/sync-gamelist.sh", "overlay/add_game.py",
     "tools/validate.py", "tools/gen_locales.py", "tests/test_launcher.py",

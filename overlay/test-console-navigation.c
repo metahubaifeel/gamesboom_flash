@@ -23,11 +23,13 @@ int main(void){
     /* Returning from the editor to Save must reveal the controls group. */
     assert(console_group(HOME_SAVE)==console_group(HOME_BIND));
     assert(console_move(HOME_RESUME,-1)==HOME_EXIT);
+    assert(console_group(HOME_FF)==2 && console_move(HOME_LANG,1)==HOME_FF);
+    assert(console_move(HOME_FF,1)==HOME_BRIGHT && console_move(HOME_FF,-1)==HOME_LANG);
     int memory[3]={0};
     int row=console_tab(HOME_RESTORE,1,memory);assert(row==HOME_BIND);
     row=console_tab(HOME_STICK,1,memory);assert(row==HOME_BRIGHT);
     row=console_tab(HOME_LANG,1,memory);assert(row==HOME_RESTORE);
     row=console_tab(row,1,memory);assert(row==HOME_STICK);
     row=console_tab(row,1,memory);assert(row==HOME_LANG);
-    puts("PASS: all 11 actions reachable; grouped wrap, inverse and remembered focus");
+    puts("PASS: all 12 actions reachable; grouped wrap, inverse and remembered focus");
 }
